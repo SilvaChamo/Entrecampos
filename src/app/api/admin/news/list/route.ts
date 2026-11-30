@@ -8,6 +8,7 @@ import { sameAuthor } from '@/lib/columnist-utils';
 import { displayNameOf } from '@/lib/display-name';
 import { lerLinha } from '@/lib/assinaturas';
 import { EXTRAS_SLUG, type NewsExtras } from '@/lib/news-extras';
+import { todasAsLinhas } from '@/lib/todas-as-linhas';
 
 const SITE_ID = process.env.NEXT_PUBLIC_SITE_ID || 'entrecampos';
 
@@ -23,10 +24,9 @@ const supabaseAdmin = createClient(
  */
 const adminSearchIndex = unstable_cache(
   async () => {
-    const { data, error } = await supabaseAdmin
-      .from('news')
-      .select('id,slug,title,summary,content,category,categories,author_name')
-      .eq('site_id', SITE_ID);
+    const { data, error } = await todasAsLinhas<any>((de, ate) =>
+      supabaseAdmin.from('news').select('id,slug,title,summary,content,category,categories,author_name').eq('site_id', SITE_ID).order('id').range(de, ate),
+    );
     if (error) throw new Error(error.message);
     return (data ?? []).map((r: any) => ({
       id: String(r.id),
@@ -34,7 +34,7 @@ const adminSearchIndex = unstable_cache(
       hay: searchText([r.title, r.summary, r.category, r.categories, r.author_name, r.slug, r.content].join(' ')),
     }));
   },
-  ['admin-search-index'],
+  ['admin-search-index', 'v2'],
   { tags: ['news'], revalidate: 604800 }, // 7 dias; gravar/estado/eliminar expiram-na logo
 );
 
@@ -43,10 +43,13 @@ async function readNewsRows(estado = '', extraBase = ''): Promise<any[]> {
   const base = `id,title,slug,category,date,image_url,summary,views${extraBase}`;
   let lastError = 'Sem resposta da base de dados.';
   for (const extra of [',categories,status,author_name', ',status,author_name', ',status', '']) {
-    let query = supabaseAdmin.from('news').select(`${base}${extra}`).eq('site_id', SITE_ID);
-    if (estado) query = query.ilike('status', estado);
-    const res = await query.order('date', { ascending: false });
-    if (!res.error) return (res.data ?? []) as any[];
+    // `id` desempata as datas iguais, para nenhuma notícia se repetir ou faltar entre páginas.
+    const res = await todasAsLinhas<any>((de, ate) => {
+      let query = supabaseAdmin.from('news').select(`${base}${extra}`).eq('site_id', SITE_ID);
+      if (estado) query = query.ilike('status', estado);
+      return query.order('date', { ascending: false }).order('id').range(de, ate) as any;
+    });
+    if (!res.error) return res.data ?? [];
     lastError = res.error.message;
     if (!/categories|status|author_name/i.test(res.error.message)) break;
   }
@@ -59,7 +62,7 @@ async function readNewsRows(estado = '', extraBase = ''): Promise<any[]> {
  */
 const adminNewsRows = unstable_cache(
   () => readNewsRows(),
-  ['admin-news-rows', 'v2'], // v2: inclui `categories` (a cache de dados sobrevive aos deploys)
+  ['admin-news-rows', 'v3'], // v3: todas as linhas, não só 1000 (a cache de dados sobrevive aos deploys)
   { tags: ['news'], revalidate: 86400 }, // 1 dia: só as leituras (views) demoram a actualizar; o resto muda logo ao gravar
 );
 
@@ -96,7 +99,7 @@ export async function GET(req: NextRequest) {
     const matchIds = q ? new Set((await adminSearchIndex()).filter((r) => matchesSearch(q, r.hay)).map((r) => r.id)) : null;
     // `?ids=1`: o painel só precisa de saber quais as notícias que contêm a pesquisa (resposta imediata, sem nova ida à base).
     if (matchIds && req.nextUrl.searchParams.get('ids') === '1') return NextResponse.json({ ids: [...matchIds] });
-    // `?estado=archived`, `trash` ou `pending`: só esse estado, de todas as categorias; o filtro vai à base, porque a lista sem ele só traz as 1000 mais recentes.
+    // `?estado=archived`, `trash` ou `pending`: só esse estado, de todas as categorias; o filtro vai à base.
     const estado = (req.nextUrl.searchParams.get('estado') || '').toLowerCase().replace(/[^a-z]/g, '');
     // `?meus=1`: só os artigos do próprio; lê-se também o `author_id`, para saber quais pode editar.
     const meus = req.nextUrl.searchParams.get('meus') === '1';
