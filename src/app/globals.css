@@ -80,6 +80,7 @@ body {
 
 .blog-details figure,
 .ec-editor .ProseMirror figure {
+  position: relative;
   margin: 1.5rem auto; /* sem alinhamento: a foto fica centrada na linha */
 }
 
@@ -91,20 +92,40 @@ body {
   margin: 0;
 }
 
+/* Legenda dentro da foto, em baixo: preto suave transparente e letras brancas. */
 .blog-details figcaption,
 .ec-editor .ProseMirror figcaption {
-  margin-top: 0;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: 100%;
+  overflow: auto;
   padding: 0.4rem 0.75rem;
   font-size: 0.8125rem;
   font-style: italic;
   line-height: 1.5;
   text-align: center;
-  color: #6b7280;
-  background: #f3f4f6; /* fundo suave na legenda */
+  color: #fff;
+  background: rgba(0, 0, 0, 0.4);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
 .blog-details figcaption:empty {
   display: none;
+}
+
+/* Editor: foto sem legenda fica livre (o convite a escrever aparece por baixo e passa para dentro da foto quando há texto). */
+.ec-editor .ProseMirror figcaption:has(> br.ProseMirror-trailingBreak:only-child) {
+  position: static;
+  background: transparent;
+  text-shadow: none;
+}
+
+/* Se a foto faltar, a legenda continua a ter onde aparecer. */
+.blog-details figure:has(> figcaption:not(:empty)),
+.ec-editor .ProseMirror figure:has(> figcaption:not(:empty)) {
+  min-height: 3.5rem;
 }
 
 .blog-details .ec-callout,
@@ -221,24 +242,6 @@ body {
 .blog-details img.ec-img-right { float: right; width: 40%; margin: 0.25rem 0 0 1.25rem; }
 .blog-details img.ec-img-center { display: block; margin-left: auto; margin-right: auto; }
 
-.blog-details figure.ec-fig-left figcaption,
-.ec-editor .ProseMirror figure.ec-fig-left figcaption {
-  text-align: left;
-}
-
-/* Telemóvel: a foto continua à esquerda/direita como se escolheu no editor, só que nunca passa de metade da largura (senão o texto ficava espremido). */
-@media (max-width: 520px) {
-  .blog-details figure.ec-fig-left,
-  .blog-details figure.ec-fig-right {
-    max-width: 50%;
-  }
-  .blog-details img.ec-img-left, .blog-details img.ec-img-right { max-width: 50%; }
-  .blog-details img.ec-img-left { margin-right: 0.75rem; }
-  .blog-details img.ec-img-right { margin-left: 0.75rem; }
-  .blog-details figure.ec-fig-left { margin-right: 0.75rem; }
-  .blog-details figure.ec-fig-right { margin-left: 0.75rem; }
-}
-
 /* Duas fotos lado a lado: toda a largura, sem texto no meio, legenda de cada uma por baixo. */
 .blog-details .ec-fig-row,
 .ec-editor .ProseMirror .ec-fig-row {
@@ -256,6 +259,21 @@ body {
   min-width: 0;
   width: auto !important;
   margin: 0;
+}
+
+/* Telemóvel: uma só coluna. Fotos à esquerda/direita e lado a lado ficam centradas, a toda a largura, sem texto ao lado. */
+@media (max-width: 767px) {
+  .blog-details figure.ec-fig-left,
+  .blog-details figure.ec-fig-right,
+  .blog-details img.ec-img-left,
+  .blog-details img.ec-img-right {
+    float: none;
+    display: block;
+    width: 100% !important; /* a largura escolhida no editor vem no style */
+    margin: 1.5rem auto;
+  }
+  .blog-details .ec-fig-row { flex-direction: column; align-items: stretch; }
+  .blog-details .ec-fig-row figure { flex: none; width: 100% !important; }
 }
 
 /* Editor: botões sobre a foto (aparecem ao passar o rato ou com a foto selecionada) e canto para mudar o tamanho. */
