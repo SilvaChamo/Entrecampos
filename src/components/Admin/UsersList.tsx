@@ -175,30 +175,30 @@ export default function UsersList({
       </div>
 
       {/* Barra de ferramentas: no telemóvel cada par (campo + botão) ocupa uma linha, todos com a mesma altura (36px) */}
-      <div className="flex flex-col gap-2 mb-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-4">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:flex md:flex-wrap md:items-center">
+      <div className="flex flex-col gap-2 mb-4 md:flex-row md:items-center md:justify-between md:gap-2 xl:gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:flex md:min-w-0 md:items-center">
           <AdminSelect className="h-9 min-w-0 border-[#ccd0d4] rounded-[3px] text-[13px] bg-white px-2 outline-none focus:border-[#00a651]">
             <option>Acções por lotes</option>
             <option>Eliminar</option>
             <option>Enviar reposição de senha</option>
           </AdminSelect>
-          <button className="h-9 px-3 border border-[#ccd0d4] rounded-[3px] bg-white text-[13px] hover:text-[#00a651]">Aplicar</button>
+          <button className="h-9 px-3 md:px-2 xl:px-3 border border-[#ccd0d4] rounded-[3px] bg-white text-[13px] hover:text-[#00a651]">Aplicar</button>
           {/* Escolher um nível mostra só as contas desse nível; a primeira opção volta a mostrar todas. */}
-          <AdminSelect value={filter === 'Todos' ? '' : filter} onChange={(e) => setFilter(e.target.value || 'Todos')} className="h-9 min-w-0 border-[#ccd0d4] rounded-[3px] text-[13px] bg-white px-2 outline-none focus:border-[#00a651] md:ml-2">
+          <AdminSelect value={filter === 'Todos' ? '' : filter} onChange={(e) => setFilter(e.target.value || 'Todos')} className="h-9 min-w-0 border-[#ccd0d4] rounded-[3px] text-[13px] bg-white px-2 outline-none focus:border-[#00a651] xl:ml-2">
             <option value="">Mudar papel para...</option>
             {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
           </AdminSelect>
-          <button className="h-9 px-3 border border-[#ccd0d4] rounded-[3px] bg-white text-[13px] hover:text-[#00a651]">Alterar</button>
+          <button className="h-9 px-3 md:px-2 xl:px-3 border border-[#ccd0d4] rounded-[3px] bg-white text-[13px] hover:text-[#00a651]">Alterar</button>
         </div>
-        <div className="flex w-full md:w-auto">
+        <div className="flex w-full md:w-auto md:shrink-0">
           <input
             type="text"
             placeholder={searchPlaceholder}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-9 min-w-0 flex-1 pl-3 pr-2 border border-[#ccd0d4] rounded-l-[3px] text-[13px] outline-none focus:border-[#00a651] md:w-56 md:flex-none"
+            className="h-9 min-w-0 flex-1 pl-3 pr-2 border border-[#ccd0d4] rounded-l-[3px] text-[13px] outline-none focus:border-[#00a651] md:w-36 md:flex-none lg:w-40 xl:w-56"
           />
-          <button className="h-9 shrink-0 px-3 border border-[#ccd0d4] border-l-0 bg-white text-[13px] text-[#008f45] hover:text-[#00a651] rounded-r-[3px]">
+          <button className="h-9 shrink-0 px-3 md:px-2 xl:px-3 border border-[#ccd0d4] border-l-0 bg-white text-[13px] text-[#008f45] hover:text-[#00a651] rounded-r-[3px]">
             Pesquisar
           </button>
         </div>
