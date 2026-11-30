@@ -48,12 +48,13 @@ export default function OpiniaoPendentesPage() {
     setBusy(id);
     setError(null);
     try {
-      const res = await fetch('/api/admin/news/status', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }) });
+      const res = await fetch('/api/admin/news/status', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status, share: status === 'published' }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Não foi possível actualizar o artigo.');
       const next = all.map((n) => (n.id === id ? { ...n, status } : n));
       adminCacheSet('opinion', next);
       setAll(next);
+      if (data.redes) alert(`Artigo publicado.${data.redes}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao actualizar.');
     } finally {

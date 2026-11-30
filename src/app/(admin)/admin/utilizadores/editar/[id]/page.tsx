@@ -1,5 +1,6 @@
 'use client';
 
+import PasswordInput from '@/components/PasswordInput';
 import React, { useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -430,8 +431,8 @@ export default function EditUserPage() {
             <tr className="border-b border-[#f0f0f1]">
               <th className="p-3 text-left text-[13px] font-semibold text-[#1d2327] align-top pt-4">Nova senha</th>
               <td className="p-3">
-                <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)}
-                  className="h-8 px-2 border border-[#ccd0d4] rounded-md text-[13px] w-full max-w-[300px] outline-none focus:border-[#00a651]"
+                <PasswordInput value={newPassword} onChange={e => setNewPassword(e.target.value)}
+                  wrapperClassName="w-full max-w-[300px]" className="h-8 px-2 border border-[#ccd0d4] rounded-md text-[13px] outline-none focus:border-[#00a651]"
                   placeholder="Deixe em branco para não alterar" />
               </td>
             </tr>
@@ -439,8 +440,8 @@ export default function EditUserPage() {
             <tr className="border-b border-[#f0f0f1]">
               <th className="p-3 text-left text-[13px] font-semibold text-[#1d2327] align-top pt-4">Confirmar senha</th>
               <td className="p-3">
-                <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}
-                  className="h-8 px-2 border border-[#ccd0d4] rounded-md text-[13px] w-full max-w-[300px] outline-none focus:border-[#00a651]"
+                <PasswordInput value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)}
+                  wrapperClassName="w-full max-w-[300px]" className="h-8 px-2 border border-[#ccd0d4] rounded-md text-[13px] outline-none focus:border-[#00a651]"
                   placeholder="Repita a nova senha" />
                 {newPassword && confirmPassword && newPassword !== confirmPassword && (
                   <p className="text-[11px] text-[#d63638] mt-1">As senhas não coincidem.</p>

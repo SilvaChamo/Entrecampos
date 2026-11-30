@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { supabase, SITE_ID } from '@/lib/supabase';
 import NewsForm from '@/components/Admin/NewsForm';
 import { RefreshCw } from 'lucide-react';
 import Spinner from '@/components/Common/Spinner';
@@ -15,21 +14,17 @@ export default function EditNewsPage() {
 
   useEffect(() => {
     const fetchNews = async () => {
-      // Só notícias deste site (a tabela news é partilhada por vários sites).
-      const { data: ecData } = await supabase
-        .from('news')
-        .select('*')
-        .eq('id', id)
-        .eq('site_id', SITE_ID)
-        .single();
+      // Pelo servidor: o browser não lê rascunhos, pendentes nem arquivadas.
+      const res = await fetch(`/api/admin/news/list?id=${encodeURIComponent(String(id))}`, { credentials: 'include', cache: 'no-store' }).catch(() => null);
+      const body = await res?.json().catch(() => null);
 
-      if (ecData) {
-        setNewsData(ecData);
+      if (body?.item) {
+        setNewsData(body.item);
         setLoading(false);
         return;
       }
 
-      alert('Notícia não encontrada');
+      alert(body?.error || 'Notícia não encontrada');
       router.push('/admin/noticias');
     };
 

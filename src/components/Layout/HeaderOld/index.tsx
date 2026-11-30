@@ -5,6 +5,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Menu, X, ChevronDown } from "lucide-react";
 import HomesMenu from "@/components/Home/HomesMenu";
+import PasswordInput from "@/components/PasswordInput";
 import { HOME_PAGES } from "@/lib/home-pages";
 
 const HeaderOld: React.FC = () => {
@@ -344,8 +345,7 @@ const HeaderOld: React.FC = () => {
                         placeholder="E-mail"
                         className="w-full px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all"
                       />
-                      <input
-                        type="password"
+                      <PasswordInput
                         placeholder="Senha"
                         className="w-full px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all"
                       />
@@ -377,8 +377,7 @@ const HeaderOld: React.FC = () => {
                         placeholder="E-mail"
                         className="w-full px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all"
                       />
-                      <input
-                        type="password"
+                      <PasswordInput
                         placeholder="Senha"
                         className="w-full px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all"
                       />

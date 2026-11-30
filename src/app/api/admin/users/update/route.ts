@@ -4,7 +4,8 @@ import { requireAuth, isUuid } from '@/lib/api-guard';
 import { hasPermission } from '@/lib/permissions';
 import { effectiveRole, getSiteUser, siteAccess, withSiteAccess } from '@/lib/site-accounts';
 import { cleanUrl } from '@/lib/columnists';
-import { refreshColumnists } from '@/lib/refresh-site';
+import { refreshColumnists, refreshSite } from '@/lib/refresh-site';
+import { displayNameOf } from '@/lib/display-name';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -108,14 +109,24 @@ export async function POST(req: NextRequest) {
       updateData.password = password;
     }
 
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(id, updateData);
+    const { data: saved, error } = await supabaseAdmin.auth.admin.updateUserById(id, updateData);
 
     if (error) {
       console.error('Erro ao actualizar utilizador:', error.message);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    refreshColumnists();
+    // As notícias desta conta passam a assinar com o nome que a conta mostra agora (ex.: a alcunha).
+    const nome = displayNameOf(saved.user);
+    const { data: renamed, error: renameError } = await supabaseAdmin
+      .from('news').update({ author_name: nome }).eq('site_id', process.env.NEXT_PUBLIC_SITE_ID || 'entrecampos').eq('author_id', id).neq('author_name', nome).select('id');
+    if (renameError) {
+      console.error('Erro ao mudar o nome nas notícias:', renameError.message);
+      return NextResponse.json({ error: 'A conta foi guardada, mas o nome não mudou nas notícias. Guarde de novo.' }, { status: 500 });
+    }
+    if (renamed.length) refreshSite();
+    else refreshColumnists();
+
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

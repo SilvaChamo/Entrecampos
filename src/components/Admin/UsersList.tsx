@@ -205,8 +205,8 @@ export default function UsersList({
       </div>
 
       {/* Tabela */}
-      <div className="bg-white border border-[#ccd0d4] rounded-[3px] overflow-hidden">
-        <table className="w-full border-collapse text-[13px]">
+      <div className="bg-white border border-[#ccd0d4] rounded-[3px] overflow-x-auto">
+        <table className="w-full border-collapse text-[13px] md:whitespace-nowrap">
           <thead>
             <tr className="bg-white text-left font-bold border-b border-[#ccd0d4] text-[#2c3338]">
               <th className="p-3 w-10 text-center"><input type="checkbox" /></th>

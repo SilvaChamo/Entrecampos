@@ -56,9 +56,21 @@ export async function POST(req: NextRequest) {
 
     if (action === 'trash' || action === 'archive') {
       if (list.some((n) => n.startsWith(TRASH) || n.startsWith(ARCHIVE))) return NextResponse.json({ error: 'Esse ficheiro já está no lixo ou nas arquivadas.' }, { status: 400 });
-      // Fotos ainda usadas por notícias deste site.
-      const { data: news } = await supabaseAdmin.from('news').select('image_url').eq('site_id', SITE_ID).not('image_url', 'is', null);
-      const inUse = list.filter((name) => (news ?? []).some((n) => String(n.image_url).includes(`/${BUCKET}/${encodeURI(name)}`) || String(n.image_url).includes(`/${BUCKET}/${name}`)));
+      // Fotos ainda usadas por notícias deste site: a foto principal ou dentro do texto.
+      const used = new Set<string>();
+      for (const col of ['image_url', 'content'] as const) {
+        // A base devolve 1000 por pedido; uma leitura que falhe pára tudo (uma foto em uso não pode ir para o lixo).
+        for (let from = 0; ; from += 1000) {
+          const { data, error } = await supabaseAdmin.from('news').select(col).eq('site_id', SITE_ID).ilike(col, `%/${BUCKET}/%`).order('id').range(from, from + 999);
+          if (error) throw new Error(error.message);
+          for (const row of (data ?? []) as unknown as Record<string, string>[]) {
+            const refs = col === 'image_url' ? [row[col]] : [...String(row[col]).matchAll(/\s(?:src|data-original|href)\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]);
+            for (const name of list) if (refs.some((r) => r.includes(`/${BUCKET}/${encodeURI(name)}`) || r.includes(`/${BUCKET}/${name}`))) used.add(name);
+          }
+          if ((data?.length ?? 0) < 1000) break;
+        }
+      }
+      const inUse = [...used];
       if (inUse.length > 0) {
         return NextResponse.json(
           { error: `Não foi movido: ${inUse.length === 1 ? 'este ficheiro é' : 'estes ficheiros são'} a foto de uma notícia (${inUse.slice(0, 3).join(', ')}${inUse.length > 3 ? '…' : ''}). Mude primeiro a foto da notícia.` },

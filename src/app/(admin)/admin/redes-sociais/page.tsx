@@ -1,20 +1,24 @@
 'use client';
 
+import PasswordInput from '@/components/PasswordInput';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ChevronDown, CircleAlert, CircleSlash, ExternalLink, RefreshCw, Save } from 'lucide-react';
 import Spinner from '@/components/Common/Spinner';
-import ConfigNote from '@/components/Admin/ConfigNote';
 
 type Share = 'facebook' | 'reels' | 'instagram' | 'linkedin';
-type KeyName = 'metaPageId' | 'metaPageToken' | 'metaIgId' | 'linkedinOrgId' | 'linkedinToken';
+/** Redes sem cartão próprio: só se publica nelas pela Metricool. */
+const SO_METRICOOL = { twitter: 'X (Twitter)', threads: 'Threads', bluesky: 'Bluesky' };
+type SoMetricool = keyof typeof SO_METRICOOL;
+type KeyName = 'metaPageId' | 'metaPageToken' | 'metaIgId' | 'linkedinOrgId' | 'linkedinToken' | 'metricoolToken' | 'metricoolUserId' | 'metricoolBlogId';
 type KeyState = 'painel' | 'servidor' | 'em-falta';
 type Conn = { network: 'facebook' | 'instagram' | 'linkedin'; state: 'ligado' | 'erro' | 'sem-chaves'; detail: string };
 type Data = {
-  settings: Record<Share, boolean>;
+  settings: Record<Share | SoMetricool, boolean>;
   profiles: Record<string, string>;
   configured: Record<Share, boolean>;
   keys: Record<KeyName, KeyState>;
   connection: Conn[] | null;
+  metricool: { configured: boolean; networks: string[]; error: string | null; off: boolean };
 };
 
 type Campo = { id: string; label: string; ajuda?: string; tipo: 'perfil' | 'chave'; segredo?: boolean };
@@ -33,7 +37,43 @@ type Cartao = {
   exemplo: string;
 };
 
+/** Interruptor redondo: a bola corre por dentro. É um div (e não um button) porque o painel põe cantos rectos em todos os botões. */
+function Interruptor({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <div
+      role="switch"
+      tabIndex={0}
+      aria-checked={on}
+      aria-label={label}
+      onClick={onClick}
+      onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onClick(); } }}
+      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#00a651] focus-visible:ring-offset-2 ${on ? 'bg-[#00a651]' : 'bg-[#c3c4c7]'}`}
+    >
+      <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${on ? 'translate-x-5' : 'translate-x-0'}`} />
+    </div>
+  );
+}
+
 const CARTOES: Cartao[] = [
+  {
+    id: 'metricool', nome: 'Metricool', exemplo: '',
+    texto: 'As redes que ligar em app.metricool.com passam a receber as notícias publicadas, sem mais configurações.',
+    guia: {
+      titulo: 'Como ligar a Metricool',
+      links: [{ texto: 'Abrir app.metricool.com', href: 'https://app.metricool.com' }],
+      passos: [
+        'Entre em app.metricool.com, abra a marca do EntreCAMPOS e ligue as redes sociais.',
+        'Abra as definições da conta, no separador API, e copie o token de acesso (a API só existe nos planos Advanced e Custom).',
+        'Os números userId e blogId aparecem no endereço da página quando a marca está aberta.',
+        'Cole os três valores nos campos abaixo e carregue em Guardar. Só é preciso fazer isto uma vez: as redes ligadas depois aparecem sozinhas.',
+      ],
+    },
+    campos: [
+      { id: 'metricoolUserId', label: 'userId', tipo: 'chave' },
+      { id: 'metricoolBlogId', label: 'blogId (marca)', tipo: 'chave' },
+      { id: 'metricoolToken', label: 'Token de acesso', tipo: 'chave', segredo: true },
+    ],
+  },
   {
     id: 'facebook', nome: 'Facebook (Página)', partilha: 'facebook', liga: 'facebook', exemplo: 'https://www.facebook.com/j.entrecampos.co.mz',
     texto: 'Publica na Página do EntreCAMPOS a foto da notícia com o título, o resumo e o link.',
@@ -149,8 +189,13 @@ export default function RedesSociaisPage() {
 
   // Guia de activação: aberto por defeito enquanto a rede não está ligada; depois, o que o utilizador escolher.
   const [guias, setGuias] = useState<Record<string, boolean>>({});
-  const guiaAberto = (c: Cartao) => guias[c.id] ?? (c.partilha ? !data?.configured[c.partilha] : false);
-  const ligado = (c: Cartao) => (c.partilha ? !!data?.settings[c.partilha] : !!extras[c.id]);
+  const guiaAberto = (c: Cartao) => guias[c.id] ?? (c.partilha ? !data?.configured[c.partilha] : c.id === 'metricool' && !data?.metricool.configured);
+  // Metricool com os dados guardados: o interruptor liga ou desliga a partilha; sem dados, só abre o cartão.
+  const ligado = (c: Cartao) => {
+    if (c.partilha) return !!data?.settings[c.partilha];
+    if (c.id === 'metricool' && data?.metricool.configured) return !data.metricool.off;
+    return !!extras[c.id];
+  };
 
   const guardar = async (c: Cartao, opts: { limpar?: boolean } = {}) => {
     setBusy(c.id);
@@ -179,20 +224,27 @@ export default function RedesSociaisPage() {
   const alternar = async (c: Cartao, on: boolean) => {
     if (!data) return;
     setMsg(null);
-    if (!c.partilha) {
-      setExtras({ ...extras, [c.id]: on });
-      if (!on && perfis[c.id]) { setPerfis({ ...perfis, [c.id]: '' }); await guardar(c, { limpar: true }); }
-      return;
-    }
-    const antes = data.settings;
-    setData({ ...data, settings: { ...antes, [c.partilha]: on } });
+    if (c.partilha) return alternarRede(c.partilha, on);
+    if (c.id === 'metricool' && data.metricool.configured) return alternarRede('metricool', on);
+    setExtras({ ...extras, [c.id]: on });
+    if (!on && perfis[c.id]) { setPerfis({ ...perfis, [c.id]: '' }); await guardar(c, { limpar: true }); }
+  };
+
+  // O interruptor muda logo no ecrã e grava; se a gravação falhar, volta atrás.
+  const alternarRede = async (rede: Share | SoMetricool | 'metricool', on: boolean) => {
+    if (!data) return;
+    setMsg(null);
+    const antes = data;
+    setData(rede === 'metricool' ? { ...data, metricool: { ...data.metricool, off: !on } } : { ...data, settings: { ...data.settings, [rede]: on } });
     try {
-      const res = await fetch('/api/admin/redes-sociais', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [c.partilha]: on }) });
+      const res = await fetch('/api/admin/redes-sociais', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [rede]: on }) });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Erro ao guardar.');
-      setData((cur) => (cur ? { ...cur, settings: d.settings } : cur));
+      // A Metricool muda o que está ligado nos outros cartões: lê-se tudo de novo.
+      if (rede === 'metricool') await load(true);
+      else setData((cur) => (cur ? { ...cur, settings: d.settings } : cur));
     } catch (err) {
-      setData((cur) => (cur ? { ...cur, settings: antes } : cur));
+      setData(antes);
       setMsg({ tipo: 'erro', texto: err instanceof Error ? err.message : 'Erro ao guardar.' });
     }
   };
@@ -202,6 +254,13 @@ export default function RedesSociaisPage() {
   }
 
   const estadoLigacao = (c: Cartao) => {
+    if (c.id === 'metricool') {
+      const m = data.metricool;
+      if (!m.configured) return <><CircleSlash className="mt-px h-3.5 w-3.5 shrink-0 text-[#646970]" /><span className="text-[#646970]">Sem ligação: faltam os três dados abaixo.</span></>;
+      if (m.error) return <><CircleAlert className="mt-px h-3.5 w-3.5 shrink-0 text-[#d63638]" /><span className="text-[#d63638]">Erro na ligação: {m.error}</span></>;
+      const redes = m.networks.map((n) => CARTOES.find((x) => x.partilha === n)?.nome ?? SO_METRICOOL[n as SoMetricool]);
+      return <><CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0 text-[#00a651]" /><span className="text-[#008f45]">{redes.length ? `Ligado. Redes: ${redes.join(', ')}.` : 'Ligado, ainda sem redes: ligue-as em app.metricool.com.'}</span></>;
+    }
     if (!c.partilha) return null;
     const conn = c.liga ? data.connection?.find((x) => x.network === c.liga) : undefined;
     if (!data.configured[c.partilha]) return <><CircleSlash className="mt-px h-3.5 w-3.5 shrink-0 text-[#646970]" /><span className="text-[#646970]">Sem ligação: faltam os dados de ligação.</span></>;
@@ -228,7 +287,6 @@ export default function RedesSociaisPage() {
         </button>
       </div>
 
-      <ConfigNote area="redes-sociais" />
       {msg && (
         <div className={`mb-4 rounded-md border px-4 py-2 text-[13px] ${msg.tipo === 'ok' ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-700'}`}>{msg.texto}</div>
       )}
@@ -239,22 +297,11 @@ export default function RedesSociaisPage() {
           return (
             <div key={c.id} className="p-4">
               <div className="flex items-start gap-3">
-                {/* Interruptor redondo: a bola corre por dentro. É um div (e não um button) porque o painel põe cantos rectos em todos os botões. */}
-                <div
-                  role="switch"
-                  tabIndex={0}
-                  aria-checked={on}
-                  aria-label={`Ligar ${c.nome}`}
-                  onClick={() => alternar(c, !on)}
-                  onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); alternar(c, !on); } }}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#00a651] focus-visible:ring-offset-2 ${on ? 'bg-[#00a651]' : 'bg-[#c3c4c7]'}`}
-                >
-                  <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${on ? 'translate-x-5' : 'translate-x-0'}`} />
-                </div>
+                <Interruptor on={on} label={`Ligar ${c.nome}`} onClick={() => alternar(c, !on)} />
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] text-[#1d2327]">{c.nome}</p>
                   <p className="mt-0.5 text-[13px] leading-5 text-[#50575e]">{c.texto}</p>
-                  {c.partilha && <Desliza open={on}><p className="mt-1.5 flex items-start gap-1.5 text-[12px]">{estadoLigacao(c)}</p></Desliza>}
+                  {(c.partilha || c.id === 'metricool') && <Desliza open={on}><p className="mt-1.5 flex items-start gap-1.5 text-[12px]">{estadoLigacao(c)}</p></Desliza>}
                 </div>
               </div>
 
@@ -262,6 +309,12 @@ export default function RedesSociaisPage() {
                 <Desliza open={on}>
                 <div className="mt-3 space-y-3 border-t border-[#f0f0f1] pt-3 sm:ml-14">
                   {c.nota && <p className="text-[12px] leading-5 text-[#646970]">{c.nota}</p>}
+                  {c.id === 'metricool' && (Object.keys(SO_METRICOOL) as SoMetricool[]).filter((n) => data.metricool.networks.includes(n)).map((n) => (
+                    <div key={n} className="flex items-center gap-3 whitespace-nowrap text-[13px] text-[#1d2327]">
+                      <Interruptor on={data.settings[n]} label={`Partilhar no ${SO_METRICOOL[n]}`} onClick={() => alternarRede(n, !data.settings[n])} />
+                      {SO_METRICOOL[n]}
+                    </div>
+                  ))}
                   {c.guia && (
                     <div className="rounded-md border border-[#ccd0d4] bg-[#f6f7f7] text-[13px] leading-6 text-[#2c3338]">
                       <button type="button" aria-expanded={guiaAberto(c)} onClick={() => setGuias({ ...guias, [c.id]: !guiaAberto(c) })} className="flex w-full items-center justify-between gap-2 p-3 text-left text-[#1d2327]">
@@ -291,14 +344,25 @@ export default function RedesSociaisPage() {
                         {f.tipo === 'chave' && <span className={`text-[12px] font-normal ${data.keys[f.id as KeyName] === 'em-falta' ? 'text-[#646970]' : 'text-[#008f45]'}`}>({origem(data.keys[f.id as KeyName])})</span>}
                       </span>
                       <span className="flex items-center gap-2">
-                        <input
-                          type={f.segredo ? 'password' : f.tipo === 'perfil' ? 'url' : 'text'}
-                          autoComplete="off"
-                          value={f.tipo === 'perfil' ? perfis[f.id] || '' : chaves[f.id] || ''}
-                          placeholder={f.tipo === 'perfil' ? c.exemplo : data.keys[f.id as KeyName] !== 'em-falta' ? 'Deixe em branco para manter' : ''}
-                          onChange={(e) => (f.tipo === 'perfil' ? setPerfis({ ...perfis, [f.id]: e.target.value }) : setChaves({ ...chaves, [f.id]: e.target.value }))}
-                          className={inputCls}
-                        />
+                        {f.segredo ? (
+                          <PasswordInput
+                            wrapperClassName="min-w-0 flex-1"
+                            autoComplete="off"
+                            value={f.tipo === 'perfil' ? perfis[f.id] || '' : chaves[f.id] || ''}
+                            placeholder={f.tipo === 'perfil' ? c.exemplo : data.keys[f.id as KeyName] !== 'em-falta' ? 'Deixe em branco para manter' : ''}
+                            onChange={(e) => (f.tipo === 'perfil' ? setPerfis({ ...perfis, [f.id]: e.target.value }) : setChaves({ ...chaves, [f.id]: e.target.value }))}
+                            className={inputCls}
+                          />
+                        ) : (
+                          <input
+                            type={f.tipo === 'perfil' ? 'url' : 'text'}
+                            autoComplete="off"
+                            value={f.tipo === 'perfil' ? perfis[f.id] || '' : chaves[f.id] || ''}
+                            placeholder={f.tipo === 'perfil' ? c.exemplo : data.keys[f.id as KeyName] !== 'em-falta' ? 'Deixe em branco para manter' : ''}
+                            onChange={(e) => (f.tipo === 'perfil' ? setPerfis({ ...perfis, [f.id]: e.target.value }) : setChaves({ ...chaves, [f.id]: e.target.value }))}
+                            className={inputCls}
+                          />
+                        )}
                         {f.tipo === 'perfil' && perfis[f.id] && (
                           <a href={perfis[f.id]} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${c.nome}`} className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#00a651] text-[#00a651] hover:bg-[#f0f7f4]">
                             <ExternalLink className="h-4 w-4" />

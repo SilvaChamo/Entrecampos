@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/api-guard';
-import { configured, connectionStatus, keysState, loadProfiles, loadSettings, saveKeys, saveProfiles, saveSettings, errorText, NETWORKS } from '@/lib/social';
+import { configured, connectionStatus, keysState, loadProfiles, loadSettings, saveKeys, saveMetricool, saveProfiles, saveSettings, metricool, errorText, NETWORKS } from '@/lib/social';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -9,9 +9,11 @@ export const maxDuration = 30;
 export async function GET(req: NextRequest) {
   const guard = await requireAuth('editar_definicoes');
   if ('error' in guard) return guard.error;
+  const check = req.nextUrl.searchParams.get('check') === '1';
+  const mc = await metricool(check);
   const [settings, profiles, keys, ok] = await Promise.all([loadSettings(), loadProfiles(), keysState(), configured()]);
-  const connection = req.nextUrl.searchParams.get('check') === '1' ? await connectionStatus() : null;
-  return NextResponse.json({ settings, profiles, configured: ok, keys, connection });
+  const connection = check ? await connectionStatus() : null;
+  return NextResponse.json({ settings, profiles, configured: ok, keys, connection, metricool: { configured: mc.configured, networks: mc.networks, error: mc.error ?? null, off: mc.off === true } });
 }
 
 /** Liga ou desliga cada rede e guarda os endereços dos perfis e as chaves (estas vão cifradas, só o servidor as lê). */
@@ -23,6 +25,7 @@ export async function PUT(req: NextRequest) {
     const patch: Record<string, boolean> = {};
     for (const n of NETWORKS) if (typeof body[n] === 'boolean') patch[n] = body[n] as boolean;
     if (body.keys && typeof body.keys === 'object') await saveKeys(body.keys as Record<string, unknown>);
+    if (typeof body.metricool === 'boolean') await saveMetricool(body.metricool);
     const profiles = body.profiles && typeof body.profiles === 'object' ? await saveProfiles(body.profiles as Record<string, unknown>) : undefined;
     return NextResponse.json({ ok: true, settings: await saveSettings(patch), ...(profiles ? { profiles } : {}) });
   } catch (err) {

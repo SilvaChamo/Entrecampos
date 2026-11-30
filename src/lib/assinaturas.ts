@@ -18,7 +18,7 @@ export function db(): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-async function lerLinha<T>(slug: string): Promise<T | null> {
+export async function lerLinha<T>(slug: string): Promise<T | null> {
   const { data, error } = await db().from('site_content').select('news').eq('site_slug', slug).maybeSingle();
   if (error) throw error;
   return (data?.news as T) ?? null;
@@ -62,7 +62,7 @@ export class Conflito extends Error {
 }
 
 /** Lê a linha, aplica `fn` e grava só se mais ninguém a mudou entretanto (compara `updated_at`); se mudou, repete. Dois pedidos em simultâneo já não se apagam um ao outro. */
-async function alterarLinha<T>(slug: string, fn: (actual: T | null) => T): Promise<T> {
+export async function alterarLinha<T>(slug: string, fn: (actual: T | null) => T): Promise<T> {
   for (let i = 0; i < 6; i++) {
     const { data, error } = await db().from('site_content').select('news, updated_at').eq('site_slug', slug).maybeSingle();
     if (error) throw error;

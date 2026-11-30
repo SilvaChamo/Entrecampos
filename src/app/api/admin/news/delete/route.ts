@@ -19,11 +19,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'ID(s) obrigatório(s)' }, { status: 400 });
     }
 
-    const { error } = await supabaseAdmin
-      .from('news')
-      .delete()
-      .eq('site_id', process.env.NEXT_PUBLIC_SITE_ID || 'entrecampos') // só notícias deste site
-      .in('id', targetIds);
+    // Aos bocados: uma selecção grande não cabe num só pedido à base.
+    let error: { message: string } | null = null;
+    for (let i = 0; i < targetIds.length && !error; i += 100) {
+      ({ error } = await supabaseAdmin
+        .from('news')
+        .delete()
+        .eq('site_id', process.env.NEXT_PUBLIC_SITE_ID || 'entrecampos') // só notícias deste site
+        .in('id', targetIds.slice(i, i + 100)));
+    }
 
     if (error) {
       console.error('Supabase error:', error);

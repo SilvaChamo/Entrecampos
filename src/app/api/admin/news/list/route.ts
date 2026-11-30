@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import { requireAuth } from '@/lib/api-guard';
-import { hasPermission } from '@/lib/permissions';
+import { canEditNews, hasPermission } from '@/lib/permissions';
 import { getAllPosts, matchesSearch, notNewsSlugs, searchText } from '@/lib/news-data';
 import { sameAuthor } from '@/lib/columnist-utils';
 import { displayNameOf } from '@/lib/display-name';
+import { lerLinha } from '@/lib/assinaturas';
+import { EXTRAS_SLUG, type NewsExtras } from '@/lib/news-extras';
 
 const SITE_ID = process.env.NEXT_PUBLIC_SITE_ID || 'entrecampos';
 
@@ -36,24 +38,27 @@ const adminSearchIndex = unstable_cache(
   { tags: ['news'], revalidate: 604800 }, // 7 dias; gravar/estado/eliminar expiram-na logo
 );
 
+/** Linhas da lista do painel. Tabela base (mais rápida que a vista `news`); colunas opcionais que ainda possam não existir (autor, estado) vão caindo uma a uma; sem `status`, todas contam como publicadas. */
+async function readNewsRows(estado = '', extraBase = ''): Promise<any[]> {
+  const base = `id,title,slug,category,date,image_url,summary,views${extraBase}`;
+  let lastError = 'Sem resposta da base de dados.';
+  for (const extra of [',categories,status,author_name', ',status,author_name', ',status', '']) {
+    let query = supabaseAdmin.from('news').select(`${base}${extra}`).eq('site_id', SITE_ID);
+    if (estado) query = query.ilike('status', estado);
+    const res = await query.order('date', { ascending: false });
+    if (!res.error) return (res.data ?? []) as any[];
+    lastError = res.error.message;
+    if (!/categories|status|author_name/i.test(res.error.message)) break;
+  }
+  throw new Error(lastError);
+}
+
 /**
- * Linhas da lista do painel, na cache de dados (etiqueta `news`, que gravar, mudar de estado e eliminar já limpam): abrir
- * outra vez a mesma página já não vai à base de dados de cada vez. Tabela base (mais rápida que a vista `news`); colunas
- * opcionais que ainda possam não existir (autor, estado) vão caindo uma a uma; sem `status`, todas contam como publicadas.
- * Só as leituras (`views`) podem ficar até 1 dia atrás.
+ * A mesma lista na cache de dados (etiqueta `news`, que gravar, mudar de estado e eliminar já limpam): abrir outra vez a
+ * mesma página já não vai à base de dados de cada vez. Só as leituras (`views`) podem ficar até 1 dia atrás.
  */
 const adminNewsRows = unstable_cache(
-  async (): Promise<any[]> => {
-    const base = 'id,title,slug,category,date,image_url,summary,views';
-    let lastError = 'Sem resposta da base de dados.';
-    for (const extra of [',categories,status,author_name', ',status,author_name', ',status', '']) {
-      const res = await supabaseAdmin.from('news').select(`${base}${extra}`).eq('site_id', SITE_ID).order('date', { ascending: false });
-      if (!res.error) return (res.data ?? []) as any[];
-      lastError = res.error.message;
-      if (!/categories|status|author_name/i.test(res.error.message)) break;
-    }
-    throw new Error(lastError);
-  },
+  () => readNewsRows(),
   ['admin-news-rows', 'v2'], // v2: inclui `categories` (a cache de dados sobrevive aos deploys)
   { tags: ['news'], revalidate: 86400 }, // 1 dia: só as leituras (views) demoram a actualizar; o resto muda logo ao gravar
 );
@@ -73,6 +78,16 @@ export async function GET(req: NextRequest) {
   const guard = await requireAuth('ler_artigos');
   if ('error' in guard) return guard.error;
 
+  // `?id=`: uma notícia inteira para o editor. O browser só lê as publicadas (RLS), por isso lê-se aqui; os outros estados só para quem a pode editar.
+  const id = req.nextUrl.searchParams.get('id');
+  if (id) {
+    const { data } = await supabaseAdmin.from('news').select('*').eq('id', id).eq('site_id', SITE_ID).maybeSingle();
+    const visible = data && (canEditNews(guard.session.role, guard.session.id, data) || String(data.status || 'published').toLowerCase() === 'published');
+    if (!visible) return NextResponse.json({ error: 'Notícia não encontrada' }, { status: 404 });
+    const extras = await lerLinha<NewsExtras>(EXTRAS_SLUG).catch(() => null);
+    return NextResponse.json({ item: { ...data, recorte: extras?.recortes?.[String(data.id)] ?? null } });
+  }
+
   try {
     let data: any[] | null = null;
     let error: { message: string } | null = null;
@@ -81,8 +96,12 @@ export async function GET(req: NextRequest) {
     const matchIds = q ? new Set((await adminSearchIndex()).filter((r) => matchesSearch(q, r.hay)).map((r) => r.id)) : null;
     // `?ids=1`: o painel só precisa de saber quais as notícias que contêm a pesquisa (resposta imediata, sem nova ida à base).
     if (matchIds && req.nextUrl.searchParams.get('ids') === '1') return NextResponse.json({ ids: [...matchIds] });
+    // `?estado=archived`, `trash` ou `pending`: só esse estado, de todas as categorias; o filtro vai à base, porque a lista sem ele só traz as 1000 mais recentes.
+    const estado = (req.nextUrl.searchParams.get('estado') || '').toLowerCase().replace(/[^a-z]/g, '');
+    // `?meus=1`: só os artigos do próprio; lê-se também o `author_id`, para saber quais pode editar.
+    const meus = req.nextUrl.searchParams.get('meus') === '1';
     try {
-      data = await adminNewsRows();
+      data = meus ? await readNewsRows(estado, ',author_id') : estado ? await readNewsRows(estado) : await adminNewsRows();
     } catch (e) {
       error = { message: e instanceof Error ? e.message : String(e) };
     }
@@ -92,15 +111,17 @@ export async function GET(req: NextRequest) {
       // não as vê misturadas com as notícias. Quem só escreve (contribuidor, colunista) continua a ver os seus artigos todos.
       const opinion = (r: any) => String(r.category ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim() === 'opiniao';
       const onlyOpinion = req.nextUrl.searchParams.get('tipo') === 'opiniao';
-      const hideOpinion = !onlyOpinion && req.nextUrl.searchParams.get('meus') !== '1' && hasPermission(guard.session.role, 'publicar_artigos');
-      // `?meus=1`: só os artigos do próprio (pelo nome de autor da conta), de qualquer categoria e estado.
-      const mine = req.nextUrl.searchParams.get('meus') === '1' ? await myAuthorName(guard.session.id, guard.session.name) : null;
+      const hideOpinion = (!estado || estado === 'pending') && !onlyOpinion && !meus && hasPermission(guard.session.role, 'publicar_artigos');
+      // Os artigos do próprio (pelo nome de autor da conta), de qualquer categoria e estado.
+      const mine = meus ? await myAuthorName(guard.session.id, guard.session.name) : null;
       const items = (data as any[])
         .filter((r) => !excluded.has(r.slug))
         .filter((r) => mine === null || sameAuthor(String(r.author_name ?? ''), mine))
         .filter((r) => (onlyOpinion ? opinion(r) : hideOpinion ? !opinion(r) : true))
         .filter((r) => !matchIds || matchIds.has(String(r.id)))
-        .map((r) => ({ ...r, status: r.status || 'Published' }));
+        .map((r) => ({ ...r, status: r.status || 'Published' }))
+        // A lista é pelo nome de autor, mas editar exige a notícia gravada com a própria conta: o servidor diz quais.
+        .map((r) => (meus ? { ...r, editavel: canEditNews(guard.session.role, guard.session.id, r) } : r));
       return NextResponse.json({ items, source: 'supabase' });
     }
     console.warn('[admin/news/list] Supabase recusou:', error?.message);

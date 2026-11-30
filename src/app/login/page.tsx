@@ -42,7 +42,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!authLoading && user) {
-      router.replace(destinoDepoisDeEntrar(proximoDoEndereco()));
+      router.replace(destinoDepoisDeEntrar(proximoDoEndereco(), user.role, user.colunista));
     }
   }, [authLoading, user, router]);
 
@@ -51,14 +51,14 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      await login(formData.email, formData.password);
+      const entrou = await login(formData.email, formData.password);
       try {
         if (remember) localStorage.setItem('ec_login_email', formData.email);
         else localStorage.removeItem('ec_login_email');
       } catch {
         /* navegador sem armazenamento */
       }
-      router.push(destinoDepoisDeEntrar(proximoDoEndereco())); // sem endereço pedido, o /admin leva cada papel ao seu painel
+      router.push(destinoDepoisDeEntrar(proximoDoEndereco(), entrou.role, entrou.colunista));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Erro ao entrar. Tente novamente.';
       setError(message);
@@ -83,7 +83,7 @@ export default function LoginPage() {
 
         <AuthField
           icon={Mail}
-          label="E-mail ou utilizador"
+          label="E-mail, nome ou alcunha"
           required
           type="text"
           autoComplete="username"

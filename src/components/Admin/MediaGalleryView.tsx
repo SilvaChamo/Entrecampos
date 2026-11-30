@@ -632,7 +632,7 @@ export default function MediaGalleryView({ source = 'galeria', pasta = '', title
         {/* Toolbar de Filtros - AGORA FIXA */}
         <div className="ec-sticky-bar sticky z-40 bg-[#f0f0f1] pt-4 pb-4 max-md:py-2">
           <div className="flex flex-col md:flex-row items-center justify-between bg-white border border-[#ccd0d4] p-2 gap-2 shadow-sm">
-            <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+            <div className={`flex flex-wrap items-center gap-2 md:min-w-0 md:gap-1.5 xl:gap-2 max-md:w-full ${isBulkMode ? '' : 'md:flex-nowrap'}`}>
               {isBulkMode && (
                 <input 
                   type="checkbox" 
@@ -662,7 +662,7 @@ export default function MediaGalleryView({ source = 'galeria', pasta = '', title
               </button>
 
               <AdminSelect 
-                className="ml-2 max-md:ml-0 h-8 max-md:min-w-[130px] max-md:flex-1 text-sm border-[#ccd0d4] rounded-md bg-white px-2"
+                className="ml-2 md:ml-0 md:min-w-0 md:text-[13px] xl:ml-2 xl:text-sm max-md:ml-0 h-8 max-md:min-w-[130px] max-md:flex-1 text-sm border-[#ccd0d4] rounded-md bg-white px-2"
                 value={fileTypeFilter}
                 onChange={(e) => {
                   if (e.target.value.startsWith('zip:')) onPickZip?.(e.target.value.slice(4)); // descompacta na página; o filtro fica como estava
@@ -683,7 +683,7 @@ export default function MediaGalleryView({ source = 'galeria', pasta = '', title
               </AdminSelect>
               
               <AdminSelect 
-                className="h-8 max-md:min-w-[130px] max-md:flex-1 text-sm border-[#ccd0d4] rounded-md bg-white px-2"
+                className="h-8 md:min-w-0 md:text-[13px] xl:text-sm max-md:min-w-[130px] max-md:flex-1 text-sm border-[#ccd0d4] rounded-md bg-white px-2"
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
               >
@@ -696,7 +696,7 @@ export default function MediaGalleryView({ source = 'galeria', pasta = '', title
               {!isBulkMode ? (
                 <button 
                   onClick={() => setIsBulkMode(true)}
-                  className="ml-2 max-md:ml-0 h-8 px-4 text-sm font-normal border border-[#ccd0d4] rounded-md bg-white hover:bg-[#f6f7f7] whitespace-nowrap"
+                  className="ml-2 md:ml-0 md:px-2 md:text-[13px] xl:ml-2 xl:px-4 xl:text-sm max-md:ml-0 h-8 px-4 text-sm font-normal border border-[#ccd0d4] rounded-md bg-white hover:bg-[#f6f7f7] whitespace-nowrap"
                 >
                   Selecção em massa
                 </button>
@@ -734,7 +734,7 @@ export default function MediaGalleryView({ source = 'galeria', pasta = '', title
               )}
             </div>
 
-            <div className="flex items-center gap-4 flex-wrap justify-center">
+            <div className="flex items-center gap-4 flex-wrap justify-center md:shrink-0 md:flex-nowrap md:gap-2">
               {/* Paginação Superior */}
               <div className="flex items-center gap-2 text-[13px] text-[#50575e] whitespace-nowrap">
                 <span>{folderList ? folderList.length : filteredFiles.length} itens</span>

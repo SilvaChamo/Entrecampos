@@ -14,7 +14,7 @@ const RATIOS: { label: string; value: number }[] = [
 ];
 
 /** Janela de recorte, igual em todo o painel (texto da notícia, galeria, imagem de destaque). Devolve a área escolhida em píxeis da foto original. */
-export default function CropDialog({ src, onConfirm, onClose }: { src: string; onConfirm: (rect: CropRect) => void; onClose: () => void }) {
+export default function CropDialog({ src, initial, onConfirm, onClose }: { src: string; /** Área do recorte anterior, para continuar de onde ficou. */ initial?: CropRect | null; onConfirm: (rect: CropRect) => void; onClose: () => void }) {
   const cropperRef = useRef<HTMLImageElement & { cropper?: any }>(null);
   const [ratio, setRatio] = useState(NaN);
 
@@ -65,6 +65,7 @@ export default function CropDialog({ src, onConfirm, onClose }: { src: string; o
           background={false}
           responsive
           checkOrientation={false}
+          ready={() => { if (initial) cropperRef.current?.cropper?.setData(initial); }}
         />
       </div>
     </div>

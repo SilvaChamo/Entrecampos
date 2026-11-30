@@ -1,0 +1,37 @@
+'use client';
+
+import { X } from 'lucide-react';
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
+
+const CSS = `body{margin:0;font-family:Verdana,sans-serif;color:#222;font-size:14px;line-height:1.7}
+article{max-width:720px;margin:0 auto;padding:20px 16px}
+small{color:#008f45;text-transform:uppercase;font-size:11px}
+h1{font-size:22px;line-height:1.35;margin:8px 0}time,figcaption{color:#666;font-size:12px}
+img{max-width:100%;height:auto}figure{margin:14px 0}.capa img{display:block;width:100%}
+.ec-fig-left,.ec-img-left{float:left;margin:4px 14px 10px 0}.ec-fig-right,.ec-img-right{float:right;margin:4px 0 10px 14px}
+.ec-img-center{display:block;margin:14px auto}.ec-fig-row{display:flex;gap:8px;clear:both;margin:14px 0}
+.ec-fig-row figure{float:none;flex:1 1 0;min-width:0;width:auto!important;margin:0}
+.ec-callout{background:#f7f7f7;border-left:4px solid #d8a93a;padding:10px 14px}`;
+
+/**
+ * Pré-visualização do que está escrito, mesmo por gravar. A moldura não deixa correr scripts: o texto da notícia
+ * (pode vir de um contribuidor) nunca executa nada com a sessão de quem o abre.
+ */
+export default function NewsPreview({ title, category, date, summary, content, image, caption, onClose }: {
+  title: string; category: string; date: string; summary: string; content: string; image: string; caption: string; onClose: () => void;
+}) {
+  const doc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${CSS}</style><article>
+<small>${esc(category)}</small><h1>${esc(title || 'Sem título')}</h1><time>${new Date(date).toLocaleDateString('pt-PT')}</time>
+${image ? `<figure class="capa"><img src="${esc(image)}" alt="">${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>` : ''}
+${summary ? `<p>${esc(summary)}</p>` : ''}${content}</article>`;
+  return (
+    <div className="fixed inset-0 z-[400] flex flex-col bg-white" role="dialog" aria-modal="true" aria-label="Pré-visualização da notícia" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <div className="flex shrink-0 items-center justify-between border-b border-[#ccd0d4] px-4 py-2">
+        <h2 className="text-[14px] text-[#1d2327]">Pré-visualização</h2>
+        <button type="button" autoFocus onClick={onClose} className="p-1.5 text-gray-500 hover:text-[#1d2327]" aria-label="Fechar"><X className="h-5 w-5" /></button>
+      </div>
+      <iframe title="Notícia" sandbox="allow-same-origin" srcDoc={doc} className="min-h-0 w-full flex-1 border-0" />
+    </div>
+  );
+}

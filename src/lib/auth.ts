@@ -76,9 +76,19 @@ export function translateAuthError(message: string): string {
   return message || 'Ocorreu um erro. Tente novamente.';
 }
 
-/** Para onde vai quem acabou de entrar: o endereço pedido (`next`, só se for desta página) ou o painel. */
-export function destinoDepoisDeEntrar(next?: string | null): string {
-  return caminhoInterno(next) ?? '/admin';
+/** Para onde vai quem acabou de entrar: o endereço pedido (`next`, só se for desta página) ou o espaço do seu papel. */
+export function destinoDepoisDeEntrar(next?: string | null, role?: UserRole, colunista = false): string {
+  const seguro = caminhoInterno(next);
+  if (seguro) return seguro;
+  // Vai directo à página de cada papel (sem passar por /admin, que só reencaminhava e custava mais um carregamento).
+  if (colunista) return '/admin/colunista';
+  switch (role) {
+    case 'editor': return '/admin/editor';
+    case 'contribuidor': return '/admin/contribuidor';
+    case 'guest': return '/admin/guest';
+    case 'admin': return '/admin/dashboard';
+    default: return '/admin';
+  }
 }
 
 /** Só aceita caminhos desta mesma página (nunca outro site): sem caracteres de controlo, espaços ou barras invertidas, e que o URL resolva para a mesma origem. */

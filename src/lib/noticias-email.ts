@@ -146,7 +146,8 @@ async function insertNews(row: Record<string, unknown>) {
   return { data: null, error: { message: 'Colunas em falta na tabela news.' } };
 }
 
-async function shareEverywhere(id: string): Promise<string> {
+/** Partilha em todas as redes activas uma notícia acabada de publicar; devolve o resumo para mostrar. */
+export async function shareEverywhere(id: string): Promise<string> {
   try {
     const res = await shareToEnabled(id);
     const ok = res.filter((r) => r.status === 'ok').length;

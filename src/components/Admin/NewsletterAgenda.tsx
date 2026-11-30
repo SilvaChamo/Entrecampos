@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Apple, ArrowDown, ArrowUp, Briefcase, CalendarClock, Facebook, Flower2, Instagram, Leaf, Lightbulb, Linkedin, Palmtree, Pencil, Plus, Save, Send, Sprout, Tag, Tractor, Trash2, Users, Utensils, X, type LucideIcon } from 'lucide-react';
 import AdminSelect from '@/components/Admin/AdminSelect';
 import { AD_SLOTS, BRAND, EMAIL_WIDTH, LEAD_IMAGE_HEIGHT, RED, categoryColor, categoryIcon, longDate } from '@/lib/newsletter-brand';
@@ -107,6 +107,26 @@ function useAds(only?: string[]) {
   return { bySlot, prices: info?.prices ?? {} };
 }
 
+/** Título e descrição de um cartão: com o título numa só linha, a descrição ganha uma terceira. */
+function CardText({ post, link }: { post: Card; link: React.AnchorHTMLAttributes<HTMLAnchorElement> }) {
+  const title = useRef<HTMLAnchorElement>(null);
+  const [oneLine, setOneLine] = useState(false);
+  useEffect(() => {
+    const el = title.current;
+    if (!el) return;
+    // Volta a medir sempre que a largura muda e o título passa a ocupar outras linhas.
+    const watch = new ResizeObserver(() => setOneLine(el.offsetHeight < 1.5 * parseFloat(getComputedStyle(el).lineHeight)));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <>
+      <a ref={title} {...link} className="mb-1 mt-2 block text-[14px] font-bold leading-snug text-[#1d2327] transition-colors hover:text-[#d6101c] sm:line-clamp-2 sm:text-[20px]">{post.title}</a>
+      {post.excerpt && <div className={`${oneLine ? 'line-clamp-3' : 'line-clamp-2'} text-[10px] leading-[1.45] text-[#50575e] sm:text-[12px] sm:leading-[18px]`}>{post.excerpt}</div>}
+    </>
+  );
+}
+
 /** O e-mail como o subscritor o recebe (o mesmo desenho do e-mail real), com os botões para tirar ou mudar de lugar cada notícia. */
 export function EmailPreview({ item, editable, onRemove, onMove, onlyAds }: { item: AgendaItem; editable: boolean; onRemove: (slug: string) => void; onMove: (slug: string, dir: -1 | 1) => void; onlyAds?: string[] }) {
   const [lead, ...rest] = item.posts;
@@ -140,7 +160,7 @@ export function EmailPreview({ item, editable, onRemove, onMove, onlyAds }: { it
   };
   // A foto, o título e o botão levam à página da notícia no site (como no e-mail).
   const open = (slug: string) => ({ href: `/noticias/${slug}`, target: '_blank', rel: 'noopener noreferrer' });
-  const more = (slug: string) => <a {...open(slug)} className="mt-3 inline-block bg-[#3e6611] px-3 py-1.5 text-[11px] text-white transition-colors hover:bg-[#d6101c] sm:px-5 sm:py-2.5 sm:text-[13px]">Ler mais</a>;
+  const more = (slug: string) => <a {...open(slug)} className="mt-3 inline-block bg-[#3e6611] px-3 py-[5px] text-[11px] text-white transition-colors hover:bg-[#d6101c] sm:px-5 sm:py-[7px] sm:text-[13px]">Ler mais</a>;
 
   return (
     <div className="bg-[#f0f0f1]">
@@ -172,10 +192,10 @@ export function EmailPreview({ item, editable, onRemove, onMove, onlyAds }: { it
       ) : (
         <div className="relative border border-[#e3e3e3] bg-white">
           {tools(lead.slug, 0)}
-          {lead.image && <a {...open(lead.slug)} className="block"><img src={lead.image} alt="" loading="lazy" className="block w-full object-cover" style={{ aspectRatio: `${EMAIL_WIDTH} / ${LEAD_IMAGE_HEIGHT}` }} /></a>}
+          {lead.image && <a {...open(lead.slug)} className="group block overflow-hidden"><img src={lead.image} alt="" loading="lazy" className="block w-full object-cover transition-transform duration-500 group-hover:scale-105" style={{ aspectRatio: `${EMAIL_WIDTH} / ${LEAD_IMAGE_HEIGHT}` }} /></a>}
           <div className="px-4 pb-4 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
             {tag(lead)}
-            <a {...open(lead.slug)} className="mb-1.5 mt-2 block text-[14px] font-bold leading-snug text-[#1d2327] transition-colors hover:text-[#d6101c] sm:mt-2.5 sm:text-[23px] sm:leading-tight">{lead.title}</a>
+            <a {...open(lead.slug)} className="mb-1.5 mt-2 block text-[16px] font-bold leading-snug text-[#1d2327] transition-colors hover:text-[#d6101c] sm:mt-2.5 sm:text-[26px] sm:leading-tight">{lead.title}</a>
             <div className="text-[10px] sm:text-[12px]" style={{ color: RED }}>{longDate(lead.date)}</div>
             {lead.excerpt && <div className="mt-2 text-[11px] leading-[1.45] text-[#50575e] sm:mt-2.5 sm:text-[14px] sm:leading-6">{lead.excerpt.slice(0, 280)}</div>}
             {more(lead.slug)}
@@ -187,17 +207,16 @@ export function EmailPreview({ item, editable, onRemove, onMove, onlyAds }: { it
       {rest.map((p, k) => (
         <React.Fragment key={p.slug}>
         {k === mid && adRow('meio')}
-        <div className="relative grid overflow-hidden border border-[#e3e3e3] bg-white sm:grid-cols-[220px_1fr]">
+        <div className="relative grid overflow-hidden border border-[#e3e3e3] bg-white sm:h-[186px] sm:grid-cols-[220px_1fr]">
           {tools(p.slug, k + 1)}
           {/* A foto estica até à altura do card e encosta às margens, sem espaços à volta. */}
-          <a {...open(p.slug)} className="relative block h-44 bg-[#e5e7e9] sm:h-auto sm:min-h-[150px]">
-            {p.image && <img src={p.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+          <a {...open(p.slug)} className="group relative block h-44 overflow-hidden bg-[#e5e7e9] sm:h-auto">
+            {p.image && <img src={p.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />}
           </a>
           <div className="p-3 sm:p-4">
             {tag(p)}
-            <a {...open(p.slug)} className="mb-1 mt-2 block text-[13px] font-bold leading-snug text-[#1d2327] transition-colors hover:text-[#d6101c] sm:text-[18px]">{p.title}</a>
-            <div className="text-[9px] sm:text-[11px]" style={{ color: RED }}>{longDate(p.date)}</div>
-            {more(p.slug)}
+            <CardText post={p} link={open(p.slug)} />
+            <div className="mt-1.5 text-[9px] sm:text-[11px]" style={{ color: RED }}>{longDate(p.date)}</div>
           </div>
         </div>
         </React.Fragment>
@@ -255,20 +274,23 @@ function ScheduleBox({ item, subscribers, smtp, busy, act }: { item: AgendaItem;
   const [confirmDel, setConfirmDel] = useState(false);
   const [daysEdit, setDaysEdit] = useState<number[]>(item.repeat?.days ?? [0, 1, 2, 3, 4, 5, 6]);
   const [confirmSend, setConfirmSend] = useState(false);
+  // a partir de 640px o horário e os botões ficam numa só linha (abaixo de 1200px só com ícones; abaixo de 768px o texto encurta); as perguntas de confirmação podem passar à linha seguinte
+  const umaLinha = pending && !confirmSend && !confirmDel;
+  const rowBtn = `${btn} justify-center sm:h-8 sm:gap-1.5 sm:px-2.5 sm:text-[11px]`;
 
   return (
     <section className="border border-[#ccd0d4] bg-white">
-      <div className="flex flex-wrap items-center gap-2 bg-[#f6f7f7] p-3">
+      <div className={`flex flex-wrap items-center gap-2 bg-[#f6f7f7] p-3 ${umaLinha ? 'sm:flex-nowrap' : ''}`}>
         <CalendarClock className="h-4 w-4 shrink-0 text-[#50575e]" />
-        {item.name && <span className="text-[14px] font-bold text-[#1d2327] max-sm:text-[17px]">{item.name} ·</span>}
-        <span className="text-[12px] text-[#1d2327] max-sm:text-[15px]">{fmt(item.at)}</span>
-        {item.repeat && <span className="border border-[#00a651] px-2 py-0.5 text-[11px] text-[#008f45]">Fixo · {daysLabel(item.repeat.days)}</span>}
-        <span className="text-[13px] text-[#50575e] max-sm:basis-full" title={item.result}>
-          {STATUS[item.status]} · {item.posts.length} {item.posts.length === 1 ? 'notícia' : 'notícias'}{item.result && !pending ? ` · ${item.result}` : ''}
+        {item.name && <span className="text-[14px] font-bold text-[#1d2327] max-sm:text-[17px] sm:min-w-0 sm:truncate sm:text-[12px] md:text-[13px]" title={item.name}>{item.name} ·</span>}
+        <span className="text-[12px] text-[#1d2327] max-sm:text-[15px] sm:shrink-0 sm:whitespace-nowrap sm:text-[11px]">{fmt(item.at)}</span>
+        {item.repeat && <span className="border border-[#00a651] px-2 py-0.5 text-[11px] text-[#008f45] sm:min-w-0 sm:truncate sm:text-[10px]" title={daysLabel(item.repeat.days)}>Fixo<span className="sm:max-md:hidden"> · {daysLabel(item.repeat.days)}</span></span>}
+        <span className="text-[13px] text-[#50575e] max-sm:basis-full sm:min-w-0 sm:truncate sm:text-[11px]" title={item.result}>
+          <span className={pending ? 'sm:max-md:hidden' : ''}>{STATUS[item.status]} · </span>{item.posts.length} {item.posts.length === 1 ? 'notícia' : 'notícias'}{item.result && !pending ? ` · ${item.result}` : ''}
         </span>
         {pending && (
-          <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:flex-nowrap">
-            {!editing && <button onClick={() => { setWhen(now); setNameEdit(item.name ?? ''); setDaysEdit(item.repeat?.days ?? daysEdit); setEditing(true); }} className={`${btn} justify-center border border-[#ccd0d4] bg-white hover:text-[#00a651] max-sm:min-w-0 max-sm:flex-1 max-sm:px-2`}><Pencil className="h-4 w-4 max-sm:hidden" /> Alterar hora</button>}
+          <div className={`ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:flex-nowrap ${umaLinha ? 'sm:shrink-0 sm:flex-nowrap' : ''}`}>
+            {!editing && <button onClick={() => { setWhen(now); setNameEdit(item.name ?? ''); setDaysEdit(item.repeat?.days ?? daysEdit); setEditing(true); }} title="Alterar hora" className={`${rowBtn} border border-[#ccd0d4] bg-white hover:text-[#00a651] max-sm:min-w-0 max-sm:flex-1 max-sm:px-2`}><Pencil className="h-4 w-4 max-sm:hidden sm:h-3.5 sm:w-3.5" /> <span className="sm:max-[1199px]:sr-only">Alterar hora</span></button>}
             <div className={`flex items-center gap-2 ${confirmSend ? 'flex-wrap max-sm:w-full' : 'max-sm:min-w-0 max-sm:flex-[2] max-sm:flex-nowrap'}`}>
               {confirmSend ? (
                 <>
@@ -277,7 +299,7 @@ function ScheduleBox({ item, subscribers, smtp, busy, act }: { item: AgendaItem;
                   <button onClick={() => setConfirmSend(false)} className={`${btn} border border-[#ccd0d4] bg-white hover:text-[#00a651]`}>Cancelar</button>
                 </>
               ) : (
-                <button onClick={() => setConfirmSend(true)} disabled={busy || item.posts.length === 0 || subscribers === 0 || !smtp} className={`${btn} justify-center border border-[#ccd0d4] bg-white hover:text-[#00a651] disabled:opacity-50 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2`}><Send className="h-4 w-4 max-sm:hidden" /> Enviar agora</button>
+                <button onClick={() => setConfirmSend(true)} disabled={busy || item.posts.length === 0 || subscribers === 0 || !smtp} title="Enviar agora" className={`${rowBtn} border border-[#ccd0d4] bg-white hover:text-[#00a651] disabled:opacity-50 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2`}><Send className="h-4 w-4 max-sm:hidden sm:h-3.5 sm:w-3.5" /> <span className="sm:max-[1199px]:sr-only">Enviar agora</span></button>
               )}
               {confirmDel ? (
                 <>
@@ -286,7 +308,7 @@ function ScheduleBox({ item, subscribers, smtp, busy, act }: { item: AgendaItem;
                   <button onClick={() => setConfirmDel(false)} className={`${btn} border border-[#ccd0d4] bg-white hover:text-[#00a651]`}>Não</button>
                 </>
               ) : (
-                <button onClick={() => setConfirmDel(true)} aria-label="Eliminar agendamento" className={`${btn} shrink-0 justify-center border border-[#ccd0d4] bg-white text-red-600 hover:text-[#00a651] max-sm:w-9 max-sm:!px-0`}><Trash2 className="h-4 w-4" /> <span className="max-sm:hidden">Eliminar</span></button>
+                <button onClick={() => setConfirmDel(true)} aria-label="Eliminar agendamento" title="Eliminar" className={`${rowBtn} shrink-0 border border-[#ccd0d4] bg-white text-red-600 hover:text-[#00a651] max-sm:w-9 max-sm:!px-0`}><Trash2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" /> <span className="max-[1199px]:hidden">Eliminar</span></button>
               )}
             </div>
           </div>

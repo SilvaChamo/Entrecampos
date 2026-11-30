@@ -1,14 +1,19 @@
 import { NextResponse } from 'next/server';
-import { refreshNews, type NewsRef } from '@/lib/refresh-site';
+import { refreshNews, refreshSite, type NewsRef } from '@/lib/refresh-site';
 import { setSuggestion } from '@/lib/suggestions';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { SESSION_COOKIE, verifySession } from '@/lib/local-session';
-import { hasPermission } from '@/lib/permissions';
+import { canEditNews, canSignNews, hasPermission } from '@/lib/permissions';
+import { checkNewsText } from '@/lib/news-limits';
 import { isUuid } from '@/lib/api-guard';
 import { normalizeSpaces } from '@/lib/normalize-spaces';
-import { siteAccess } from '@/lib/site-accounts';
+import { getSiteUser, siteAccess } from '@/lib/site-accounts';
+import { displayNameOf } from '@/lib/display-name';
 import { attachToNextSchedule } from '@/lib/newsletter';
+import { newsStatus } from '@/lib/news-status';
+import { alterarLinha } from '@/lib/assinaturas';
+import { applyRecorte, recorteValido, EXTRAS_SLUG, type NewsExtras, type Recorte } from '@/lib/news-extras';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -39,7 +44,7 @@ function getDisplayName(user: any): string {
 const SITE_ID = process.env.NEXT_PUBLIC_SITE_ID || 'entrecampos';
 
 /** Só estes campos vêm do formulário; o resto (site_id, autor, views, datas…) é decidido no servidor. */
-const WRITABLE_FIELDS = ['title', 'slug', 'content', 'summary', 'category', 'categories', 'image_url', 'date'] as const;
+const WRITABLE_FIELDS = ['title', 'slug', 'content', 'summary', 'category', 'categories', 'image_url', 'image_caption', 'date'] as const;
 
 const COLUMN_HELP =
   'Algumas colunas ainda não existem na tabela news (ver sql/entrecampos-colunas.sql); a notícia foi guardada sem: ';
@@ -82,6 +87,19 @@ function refreshPublicPages(...refs: NewsRef[]) {
   refreshNews(refs);
 }
 
+/** Guarda o recorte da foto fora da tabela `news`. A notícia já está gravada: uma falha aqui só dá aviso. */
+async function saveRecorte(id: unknown, recorte: Recorte | null | undefined): Promise<string | undefined> {
+  if (!id || recorte === undefined) return;
+  try {
+    await alterarLinha<NewsExtras>(EXTRAS_SLUG, (c) => applyRecorte(c, String(id), recorte));
+  } catch (e) {
+    console.error('Error saving news crop:', e);
+    return 'A notícia foi guardada, mas o recorte da foto não ficou registado. Grave de novo.';
+  }
+}
+
+const isPublished = (status: unknown) => String(status ?? '').toLowerCase() === 'published';
+
 /** "Sugestão de leitura": só quem publica a activa; falhar aqui não impede de gravar a notícia. */
 async function applySuggestion(flag: unknown, canPublish: boolean, slug: unknown) {
   if (!canPublish || typeof flag !== 'boolean' || typeof slug !== 'string' || !slug) return;
@@ -104,8 +122,8 @@ export async function POST(request: Request) {
     const { isEdit, id } = data as { isEdit?: boolean; id?: string };
 
     // 2) Autorização pelo papel (mesmas regras de src/lib/permissions.ts).
-    const permission = isEdit ? 'editar_artigos' : 'criar_artigos';
-    if (!hasPermission(session.role, permission)) {
+    // Ao editar, quem não tem «editar artigos» só passa se a notícia for sua e estiver por publicar (confirmado na base, mais abaixo).
+    if (!hasPermission(session.role, 'criar_artigos') && !(isEdit && hasPermission(session.role, 'editar_artigos'))) {
       return NextResponse.json({ error: 'Não tem permissão para esta operação.' }, { status: 403 });
     }
     const canPublish = hasPermission(session.role, 'publicar_artigos');
@@ -129,15 +147,10 @@ export async function POST(request: Request) {
     }
     // O editor grava os espaços como &nbsp;, o que impede o texto de quebrar linha na leitura.
     if (typeof payload.content === 'string') payload.content = normalizeSpaces(payload.content);
+    if (payload.image_caption !== undefined) payload.image_caption = String(payload.image_caption ?? '').trim().slice(0, 300);
     payload.site_id = SITE_ID;
-    if (canPublish) {
-      if (data.featured !== undefined) payload.featured = !!data.featured;
-      // Editor e admin publicam: o que gravam vai logo ao site público, nunca para revisão.
-      payload.status = 'published';
-    } else {
-      // Contribuidores não publicam nem destacam: a notícia fica a aguardar revisão.
-      payload.status = 'pending';
-    }
+    // Só quem publica destaca; o estado decide-se mais abaixo (src/lib/news-status.ts).
+    if (canPublish && data.featured !== undefined) payload.featured = !!data.featured;
 
     // Nome de exibição do autor, segundo as preferências do utilizador autenticado.
     // O acesso de emergência não tem conta no Supabase (id sem formato UUID): fica sem author_id.
@@ -160,6 +173,9 @@ export async function POST(request: Request) {
       }
     }
 
+    // Só o editor completo manda `recorte` (a edição rápida não o apaga).
+    const recorte = data.recorte === undefined ? undefined : recorteValido(data.recorte, payload.image_url);
+
     if (isEdit) {
       if (!id) {
         return NextResponse.json({ error: 'ID is required for editing' }, { status: 400 });
@@ -168,25 +184,34 @@ export async function POST(request: Request) {
       const updatePayload: any = { ...payload };
       // Estado e sítio de antes da gravação: a categoria/endereço antigos também têm de se refazer.
       const { data: before } = await supabaseAdmin.from('news').select('*').eq('id', id).eq('site_id', SITE_ID).maybeSingle();
+      if (!canEditNews(session.role, session.id, before)) {
+        return NextResponse.json({ error: 'Só pode editar as suas notícias enquanto não estão publicadas.' }, { status: 403 });
+      }
+      // Título sempre obrigatório (até ao limite); a descrição também, menos num rascunho.
+      const draft = String(data.status ?? before?.status ?? '').toLowerCase() === 'draft';
+      const textError = checkNewsText(payload.title ?? before?.title, draft ? undefined : payload.summary, before?.title);
+      if (textError) return NextResponse.json({ error: textError }, { status: 400 });
       // Quem escreve notícias não escreve Opinião (um artigo que já é de Opinião pode ser editado por quem tem permissão para o fazer).
       if (!isColumnist && [payload.category, ...(Array.isArray(payload.categories) ? payload.categories : [])].some(isOpinion) && ![before?.category, ...(Array.isArray(before?.categories) ? before.categories : [])].some(isOpinion)) {
         return NextResponse.json({ error: NOT_OPINION_MSG }, { status: 400 });
       }
-      // Editar não "desarquiva" nem tira do lixo/rascunho: nesses casos mantém-se o estado actual.
-      if (canPublish) {
-        if (['trash', 'archived', 'draft'].includes(String(before?.status ?? '').toLowerCase())) delete updatePayload.status;
+      const state = newsStatus(data.status, canPublish, before?.status);
+      if ('error' in state) return NextResponse.json({ error: state.error }, { status: state.code });
+      if (state.status) updatePayload.status = state.status;
+      // Editar não muda a assinatura, salvo se o administrador escolher outro autor.
+      if (data.autor) {
+        if (session.role !== 'admin') return NextResponse.json({ error: 'Só o administrador troca o autor.' }, { status: 403 });
+        const autor = isUuid(String(data.autor)) ? await getSiteUser(supabaseAdmin, String(data.autor)) : null;
+        if (!autor || !canSignNews(siteAccess(autor))) return NextResponse.json({ error: 'O autor escolhido não pode assinar notícias.' }, { status: 400 });
+        updatePayload.author_id = autor.id;
+        updatePayload.author_name = displayNameOf(autor);
       }
-      if (finalAuthorName) {
-        updatePayload.author_name = finalAuthorName;
-      }
-      if (finalAuthorId) {
-        updatePayload.author_id = finalAuthorId;
-      }
-      
+
       const { data: updateData, error, warning } = await saveWithColumnFallback(
         (body) => supabaseAdmin.from('news').update(body).eq('id', id).eq('site_id', SITE_ID).select(),
         updatePayload,
-        canPublish ? [] : ['status'],
+        // Sem a coluna, um rascunho ficaria publicado sem aviso: só a publicação passa sem ela.
+        state.status && !isPublished(state.status) ? ['status'] : [],
       );
 
       if (error) throw error;
@@ -194,15 +219,27 @@ export async function POST(request: Request) {
       if (!updateData || updateData.length === 0) {
         return NextResponse.json({ error: 'Notícia não encontrada: nada foi actualizado.' }, { status: 404 });
       }
-      await applySuggestion(data.suggest, canPublish, updateData?.[0]?.slug);
-      refreshPublicPages(before ?? {}, updateData[0] ?? {});
-      return NextResponse.json({ success: true, data: updateData, warning });
+      const cropWarning = await saveRecorte(id, recorte);
+      await applySuggestion(data.suggest, canPublish, updateData[0]?.slug);
+      const was = isPublished(before?.status ?? 'published');
+      const now = isPublished(state.status ?? before?.status ?? 'published');
+      // Acabou de ser publicada (era rascunho, pendente…): entra no próximo envio agendado da newsletter.
+      if (!was && now) await attachToNextSchedule(updateData[0]?.slug);
+      // Saiu do site: limpeza geral, porque outras páginas podem ter o link.
+      if (was && !now) refreshSite();
+      else refreshPublicPages(before ?? {}, updateData[0] ?? {});
+      return NextResponse.json({ success: true, data: updateData, warning: warning || cropWarning });
     } else {
       if (!isColumnist && [payload.category, ...(Array.isArray(payload.categories) ? payload.categories : [])].some(isOpinion)) {
         return NextResponse.json({ error: NOT_OPINION_MSG }, { status: 400 });
       }
+      const state = newsStatus(data.status, canPublish);
+      if ('error' in state) return NextResponse.json({ error: state.error }, { status: state.code });
+      const textError = checkNewsText(payload.title, String(data.status ?? '').toLowerCase() === 'draft' ? undefined : (payload.summary ?? ''));
+      if (textError) return NextResponse.json({ error: textError }, { status: 400 });
       const insertPayload: any = { 
         ...payload, 
+        status: state.status,
         author_name: finalAuthorName 
       };
       if (finalAuthorId) {
@@ -212,15 +249,16 @@ export async function POST(request: Request) {
       const { data: insertData, error, warning } = await saveWithColumnFallback(
         (body) => supabaseAdmin.from('news').insert([body]).select(),
         insertPayload,
-        canPublish ? [] : ['status'],
+        isPublished(state.status) ? [] : ['status'],
       );
 
       if (error) throw error;
+      const cropWarning = await saveRecorte(insertData?.[0]?.id, recorte);
       await applySuggestion(data.suggest, canPublish, insertData?.[0]?.slug);
       // Notícia nova já publicada: entra no próximo envio agendado da newsletter.
-      if (String(insertData?.[0]?.status ?? payload.status).toLowerCase() === 'published') await attachToNextSchedule(insertData?.[0]?.slug);
+      if (isPublished(insertData?.[0]?.status ?? state.status)) await attachToNextSchedule(insertData?.[0]?.slug);
       refreshPublicPages(insertData?.[0] ?? {});
-      return NextResponse.json({ success: true, data: insertData, warning });
+      return NextResponse.json({ success: true, data: insertData, warning: warning || cropWarning });
     }
   } catch (error: any) {
     console.error('Error saving news:', error);

@@ -1,4 +1,5 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { displayNameOf } from '@/lib/display-name';
 
 /**
  * As contas (Supabase Auth) são partilhadas por vários sites. O EntreCAMPOS só reconhece as suas:
@@ -73,3 +74,35 @@ export async function findSiteUserByEmail(db: SupabaseClient, email: string): Pr
   return user && isSiteAccount(user) ? user : null;
 }
 
+/** Texto de entrada normalizado: maiúsculas, espaços a mais e a forma de escrever os acentos não contam. */
+export const normalizeLogin = (value: unknown) => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * E-mail da conta deste site que corresponde ao que se escreveu na entrada, por esta ordem: nome de utilizador
+ * (user_metadata.username); parte do e-mail antes do @ (o "Nome de utilizador" que o painel mostra); alcunha, nome
+ * da conta ou nome público. Só contas deste site; se a ordem que acerta tiver mais do que uma, não adivinha (null).
+ */
+export async function findSiteEmailByLogin(db: SupabaseClient, login: string): Promise<string | null> {
+  const wanted = normalizeLogin(login);
+  if (!wanted) return null;
+  const is = (value: unknown) => normalizeLogin(value) === wanted;
+  const byUsername: string[] = [];
+  const byLocal: string[] = [];
+  const byName: string[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const { data, error } = await db.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error || !data) return null;
+    for (const u of data.users) {
+      if (!isSiteAccount(u) || !u.email) continue;
+      const m = u.user_metadata || {};
+      // O painel grava "first_name" e "last_name" como escolha do nome público.
+      const chosen = m.displayNameType === 'first_name' ? m.first_name : m.displayNameType === 'last_name' ? m.last_name : '';
+      if (is(m.username)) byUsername.push(u.email);
+      else if (is(u.email.split('@')[0])) byLocal.push(u.email);
+      else if ([m.alcunha, m.full_name, m.name, `${m.first_name || ''} ${m.last_name || ''}`, displayNameOf(u), chosen].some(is)) byName.push(u.email);
+    }
+    if (data.users.length < 1000) break;
+  }
+  const hits = [byUsername, byLocal, byName].find((list) => list.length) ?? [];
+  return hits.length === 1 ? hits[0] : null;
+}

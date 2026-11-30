@@ -15,6 +15,8 @@ export interface Post {
   category: string;
   categorySlug: string;
   image: string;
+  /** Legenda da foto principal (só a página de leitura a carrega). */
+  imageCaption?: string;
   date: string;
   author: string;
   /** Marcada como "Destaque" no dashboard: entra no slide da home. */
@@ -96,10 +98,12 @@ const CATEGORY_ALIASES: Record<string, string> = { entrevsta: 'entrevista', 'sec
 // Nomes de categoria escolhidos no painel (lib/category-names.ts): o nome novo e o seu endereço apontam para a categoria de sempre.
 let NAME_OVERRIDES: Record<string, string> = {};
 let ALIAS_OVERRIDES: Record<string, string> = {};
+let ADDED_CATEGORIES: string[] = [];
 
 /** Carrega os nomes escolhidos no painel (cache de dados; chamar antes de usar categoryLabel/slugify em páginas e rotas). */
 export async function applyCategoryNames() {
-  const { names, aliases } = await getCategoryNames();
+  const { names, aliases, added } = await getCategoryNames();
+  ADDED_CATEGORIES = added;
   NAME_OVERRIDES = names;
   ALIAS_OVERRIDES = aliases;
 }
@@ -124,7 +128,7 @@ function rawSlugify(value: string) {
 }
 
 export function isKnownCategory(slug: string) {
-  return slug in CATEGORY_LABELS;
+  return slug in CATEGORY_LABELS || ADDED_CATEGORIES.includes(slug);
 }
 
 export function categoryLabel(slug: string, fallback = '') {
@@ -154,6 +158,12 @@ function cleanImageUrl(value?: string) {
   return url.replace(/^https?:\/\/(www\.)?entrecampos\.co\.mz\//, ONLINE_HOST);
 }
 
+/** Largura em píxeis de uma foto antiga → % do texto (680 px), entre 10 e 100; sem largura, 40 (igual ao editor). */
+const legacyWidth = (px?: string) => {
+  const w = parseInt(px || '', 10);
+  return w ? Math.min(100, Math.max(10, Math.round((w / 680) * 100))) : 40;
+};
+
 /** HTML do artigo: sanitizado (conteúdo vindo do editor/contribuidores) e com imagens apontadas ao site online. */
 function cleanContent(html: string) {
   const safe = sanitizeHtml(normalizeSpaces(html || '').replace(/<!\[CDATA\[|\]\]>/g, ''), {
@@ -164,18 +174,32 @@ function cleanContent(html: string) {
     ],
     allowedAttributes: {
       a: ['href', 'title', 'target', 'rel'],
-      img: ['src', 'alt', 'title', 'width', 'height'],
+      img: ['src', 'alt', 'title', 'width', 'height', 'class', 'style'],
       th: ['colspan', 'rowspan'],
       td: ['colspan', 'rowspan'],
       figure: ['class', 'style'],
     },
-    allowedClasses: { div: ['ec-callout'], figure: ['ec-fig-left', 'ec-fig-right'] },
+    allowedClasses: { div: ['ec-callout', 'ec-fig-row'], figure: ['ec-fig-left', 'ec-fig-right'], img: ['ec-img-left', 'ec-img-right', 'ec-img-center'] },
     // Só a largura em % que o editor põe nas fotos do texto.
-    allowedStyles: { figure: { width: [/^\d{1,3}(?:\.\d+)?%$/] } },
+    allowedStyles: { figure: { width: [/^\d{1,3}(?:\.\d+)?%$/] }, img: { width: [/^\d{1,3}(?:\.\d+)?%$/] } },
     allowedSchemes: ['http', 'https', 'mailto', 'tel'],
     allowedSchemesByTag: { img: ['http', 'https'] },
     transformTags: {
       a: sanitizeHtml.simpleTransform('a', { rel: 'noopener noreferrer', target: '_blank' }, true),
+      // Fotos antigas (do WordPress) trazem alignleft/alignright e a largura em píxeis: lêem-se como o editor as lê (percentagem do texto).
+      img: (tag, attribs) => {
+        const { class: cls = '', style: _style, ...rest } = attribs;
+        const side = /\balignleft\b/.test(cls) ? 'left' : /\balignright\b/.test(cls) ? 'right' : /\baligncenter\b/.test(cls) ? 'center' : '';
+        if (!side) return { tagName: 'img', attribs: rest };
+        if (side === 'center') return { tagName: 'img', attribs: { ...rest, class: 'ec-img-center' } };
+        return { tagName: 'img', attribs: { ...rest, class: `ec-img-${side}`, style: `width:${legacyWidth(attribs.width)}%` } };
+      },
+      figure: (tag, attribs) => {
+        const cls = attribs.class || '';
+        const side = /\balignleft\b/.test(cls) ? 'left' : /\balignright\b/.test(cls) ? 'right' : '';
+        if (!side || /\bec-fig-/.test(cls)) return { tagName: 'figure', attribs };
+        return { tagName: 'figure', attribs: { class: `ec-fig-${side}`, style: `width:${legacyWidth(/width:\s*(\d+)px/.exec(attribs.style || '')?.[1])}%` } };
+      },
     },
   });
   return safe
@@ -514,11 +538,12 @@ export async function getPost(slug: string) {
   const rows =
     post.origin === 'base'
       ? await querySupabase('noticias_base', `slug=eq.${encodeURIComponent(post.slug)}`, 'content', 1)
-      : await querySupabase('news', `site_id=eq.${encodeURIComponent(SITE_ID)}&slug=eq.${encodeURIComponent(post.slug)}`, 'content', 1);
+      : await querySupabase('news', `site_id=eq.${encodeURIComponent(SITE_ID)}&slug=eq.${encodeURIComponent(post.slug)}`, 'content,image_caption', 1);
   const content = stripLeadingImage(cleanContent(String(rows?.[0]?.content || '')), !!post.image);
-  if (!content) return post;
+  const imageCaption = stripTags(String(rows?.[0]?.image_caption || ''));
+  if (!content) return { ...post, imageCaption };
   const text = stripTags(content);
-  return { ...post, content, excerpt: post.excerpt || (text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text) };
+  return { ...post, content, imageCaption, excerpt: post.excerpt || (text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text) };
 }
 
 export async function getCategoryPosts(categorySlug: string) {
@@ -529,7 +554,9 @@ export async function getCategoryPosts(categorySlug: string) {
 /** Todas as categorias que se podem escolher no painel: as do menu e as que já têm notícias. */
 export async function getCategoryOptions(): Promise<{ slug: string; label: string }[]> {
   const used = await getCategories();
-  const slugs = new Set([...Object.keys(CATEGORY_LABELS), ...used.map((c) => c.slug)].map((slug) => CATEGORY_ALIASES[slug] ?? slug));
+  const { added, removed } = await getCategoryNames();
+  const menu = [...Object.keys(CATEGORY_LABELS), ...added].filter((slug) => !removed.includes(slug));
+  const slugs = new Set([...menu, ...used.map((c) => c.slug)].map((slug) => CATEGORY_ALIASES[slug] ?? slug));
   return [...slugs].map((slug) => ({ slug, label: categoryLabel(slug) })).sort((a, b) => a.label.localeCompare(b.label, 'pt'));
 }
 

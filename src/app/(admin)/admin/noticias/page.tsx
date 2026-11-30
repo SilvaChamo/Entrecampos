@@ -21,6 +21,9 @@ import {
 import { SkeletonTableRow, SkeletonHeader } from '@/components/Admin/Skeleton';
 import { adminCacheGet, adminCacheSet } from '@/lib/admin-cache';
 import AdminSelect from '@/components/Admin/AdminSelect';
+import Paginacao from '@/components/Paginacao';
+import { hasPermission } from '@/lib/permissions';
+import { storedStatus } from '@/lib/news-status';
 import { useAuth } from '@/context/AuthContext';
 
 interface NewsItem {
@@ -60,8 +63,6 @@ function seoChecks(n: NewsItem) {
   ];
 }
 
-const SEP = "max-md:before:content-['·_'] max-md:before:text-gray-400";
-const LBL = "max-md:before:font-normal max-md:before:text-gray-500 max-md:before:content-[attr(data-label)_':_']";
 
 export default function NewsAdminPage() {
   const [news, setNews] = useState<NewsItem[]>(() => adminCacheGet<NewsItem[]>('news') ?? []);
@@ -238,51 +239,32 @@ export default function NewsAdminPage() {
     setPage(1);
   }, [searchQuery, filterCategory, filterDate, filterMissingImage, perPage]);
 
+  // Por baixo da lista, numa só linha: «por página» à esquerda, paginação à direita.
   const pager = (
-    <div className="flex flex-col-reverse gap-2 max-md:gap-0 md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-1 text-[13px] text-[#50575e]">
-      {/* Telemóvel: por baixo (por página e total). Ecrã grande: à esquerda dos botões, como sempre. */}
-      <div className="flex items-center gap-3 max-md:hidden md:contents">
-      <label className="md:mr-3 flex items-center gap-1.5">
-        Por página:
-        <AdminSelect
-          value={perPage}
-          onChange={(e) => {
-            const value = Number(e.target.value);
-            setPerPage(value);
-            localStorage.setItem('ec-admin-news-perpage', String(value));
-          }}
-          className="h-9 max-md:h-11 border border-[#ccd0d4] bg-white px-1.5 text-[13px] text-[#2c3338]"
-        >
-          {PER_PAGE_OPTIONS.map((n) => (
-            <option key={n} value={n}>
-              {n === 0 ? 'Todas' : n}
-            </option>
-          ))}
-        </AdminSelect>
-      </label>
-      <span className="md:mr-2">{filteredNews.length} itens</span>
+    <div className="flex items-center gap-3 whitespace-nowrap text-[13px] text-[#50575e]">
+      <div className="flex items-center gap-3 max-md:hidden">
+        <label className="flex items-center gap-1.5">
+          Por página:
+          <AdminSelect
+            value={perPage}
+            onChange={(e) => {
+              const value = Number(e.target.value);
+              setPerPage(value);
+              localStorage.setItem('ec-admin-news-perpage', String(value));
+            }}
+            className="h-9 border border-[#ccd0d4] bg-white px-1.5 text-[13px] text-[#2c3338]"
+          >
+            {PER_PAGE_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                {n === 0 ? 'Todas' : n}
+              </option>
+            ))}
+          </AdminSelect>
+        </label>
+        <span>{filteredNews.length} itens</span>
       </div>
-      {/* Paginação completa: no telemóvel em cima, a ocupar a largura toda */}
-      <div className="flex items-center gap-1 max-md:w-full md:contents">
-      {[
-        { label: '«', title: 'Primeira página', to: 1, off: currentPage === 1 },
-        { label: '‹', title: 'Anterior', to: currentPage - 1, off: currentPage === 1 },
-      ].map((b) => (
-        <button key={b.title} type="button" title={b.title} disabled={b.off} onClick={() => setPage(b.to)}
-          className="h-9 max-md:h-11 max-md:flex-1 min-w-9 border border-[#ccd0d4] bg-white px-2 hover:border-[#00a651] hover:text-[#008f45] disabled:opacity-40 disabled:hover:border-[#ccd0d4] disabled:hover:text-inherit">
-          {b.label}
-        </button>
-      ))}
-      <span className="mx-1 whitespace-nowrap max-md:flex-[2] max-md:text-center"><span className="md:hidden">pág. {currentPage}/{totalPages}</span><span className="hidden md:inline">Página {currentPage} de {totalPages}</span></span>
-      {[
-        { label: '›', title: 'Seguinte', to: currentPage + 1, off: currentPage >= totalPages },
-        { label: '»', title: 'Última página', to: totalPages, off: currentPage >= totalPages },
-      ].map((b) => (
-        <button key={b.title} type="button" title={b.title} disabled={b.off} onClick={() => setPage(b.to)}
-          className="h-9 max-md:h-11 max-md:flex-1 min-w-9 border border-[#ccd0d4] bg-white px-2 hover:border-[#00a651] hover:text-[#008f45] disabled:opacity-40 disabled:hover:border-[#ccd0d4] disabled:hover:text-inherit">
-          {b.label}
-        </button>
-      ))}
+      <div className="ml-auto [&>div]:my-0">
+        <Paginacao page={currentPage} pages={totalPages} onPage={setPage} />
       </div>
     </div>
   );
@@ -395,6 +377,11 @@ export default function NewsAdminPage() {
     if (!quickEditId || !editForm) return;
     setLoading(true);
     try {
+      const before = news.find(n => n.id === quickEditId);
+      const prev = String(before?.status || 'published').toLowerCase();
+      const next = String(editForm.status || prev).toLowerCase();
+      // Quem publica grava primeiro sem mudar o estado e muda-o depois; os outros mandam o estado escolhido junto com o texto.
+      const canPublish = hasPermission(user?.role ?? '', 'publicar_artigos');
       // Grava no servidor: com a chave pública do navegador a base recusa a alteração sem dar erro, e a notícia ficava na
       // categoria antiga. Podem ser várias: a primeira é a principal.
       const res = await fetch('/api/admin/news/save', {
@@ -410,21 +397,21 @@ export default function NewsAdminPage() {
           categories: itemCategories(editForm),
           date: editForm.date,
           summary: editForm.summary, // Usado como meta description
+          status: canPublish ? prev : next,
         }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `Erro ${res.status}`);
-      const before = news.find(n => n.id === quickEditId);
-      if (editForm.status && before && editForm.status !== before.status) {
+      if (canPublish && next !== prev) {
         const st = await fetch('/api/admin/news/status', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: quickEditId, status: editForm.status }),
+          body: JSON.stringify({ id: quickEditId, status: next }),
         });
         if (!st.ok) throw new Error((await st.json().catch(() => ({}))).error || `Erro ${st.status}`);
       }
-      setNews(news.map(n => n.id === quickEditId ? { ...n, ...editForm } : n));
+      setNews(news.map(n => n.id === quickEditId ? { ...n, ...editForm, status: storedStatus(next) } : n));
       setQuickEditId(null);
     } catch (err: any) {
       alert('Erro ao guardar: ' + err.message);
@@ -436,7 +423,7 @@ export default function NewsAdminPage() {
   return (
     <div className="ec-page text-[#2c3338]">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-6">
-        <div className="flex flex-wrap items-center gap-3 md:gap-4 max-sm:grid max-sm:grid-cols-2">
+        <div className="flex flex-wrap items-center gap-3 md:flex-nowrap md:gap-2 min-[1280px]:gap-4 max-sm:grid max-sm:grid-cols-2">
           <h1 className="text-2xl font-normal w-full sm:w-auto max-sm:col-span-2">Notícias</h1>
           <Link
             href="/admin/noticias/reparar"
@@ -453,13 +440,13 @@ export default function NewsAdminPage() {
             Adicionar nova
           </Link>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 md:min-w-0 md:flex-1 md:justify-end">
           <input
             type="text"
             placeholder="Pesquisar artigos"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-9 pl-3 pr-3 border border-[#ccd0d4] rounded-md text-sm outline-none focus:border-[#00a651] w-full min-w-0 flex-1 md:w-64 md:flex-none max-md:h-11"
+            className="h-9 pl-3 pr-3 border border-[#ccd0d4] rounded-md text-sm outline-none focus:border-[#00a651] w-full min-w-0 flex-1 md:max-w-64 max-md:h-11"
           />
           <Link
             href="/admin/noticias/arquivadas"
@@ -564,8 +551,8 @@ export default function NewsAdminPage() {
 
       {/* Tabela de Artigos */}
       <div className="bg-white border border-[#ccd0d4] rounded-md overflow-hidden">
-        <table className="ec-cards w-full border-collapse text-[13px] max-md:block">
-          <thead className="max-md:hidden">
+        <table className="w-full border-collapse text-[13px] md:max-xl:text-[12px] md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5">
+          <thead>
             <tr className="bg-white text-left font-bold border-b border-[#ccd0d4] text-[#2c3338]">
               <th className="p-2 w-10 text-center">
                 <input
@@ -574,14 +561,14 @@ export default function NewsAdminPage() {
                   onChange={toggleSelectAll}
                 />
               </th>
-              <th className="p-3 min-w-[300px]">Título</th>
-              <th className="p-3 w-40">Categorias</th>
-              <th className="p-3 w-48">Data</th>
-              <th className="p-3 w-32">Hits</th>
-              <th className="p-3 w-24">SEO</th>
+              <th className="p-3 xl:min-w-[300px] md:max-xl:px-2">Título</th>
+              <th className="p-3 w-24 xl:w-40 md:max-xl:px-2">Categorias</th>
+              <th className="p-3 w-24 xl:w-48 md:max-xl:px-2">Data</th>
+              <th className="p-3 w-20 xl:w-32 md:max-xl:px-2">Hits</th>
+              <th className="p-3 w-24 md:max-xl:w-16 md:max-xl:pl-2">SEO</th>
             </tr>
           </thead>
-          <tbody className="max-md:block">
+          <tbody>
             {loading && news.length === 0 ? (
               <SkeletonTableRow columns={6} />
             ) : errorMsg ? (
@@ -591,33 +578,33 @@ export default function NewsAdminPage() {
             ) : (
               visibleNews.map((item, idx) => (
                 <React.Fragment key={item.id}>
-                  <tr className={`group max-md:block max-md:p-3 border-b border-[#f0f0f1] hover:bg-[#f6f7f7] ${idx % 2 === 0 ? 'bg-white' : 'bg-[#f9f9f9]'} ${selectedIds.has(item.id) ? 'bg-green-50' : ''}`}>
-                    <td className="p-2 text-center align-top pt-4 max-md:block max-md:p-0 max-md:pb-2 max-md:text-left max-md:[&_input]:h-5 max-md:[&_input]:w-5">
+                  <tr className={`group border-b border-[#f0f0f1] hover:bg-[#f6f7f7] ${idx % 2 === 0 ? 'bg-white' : 'bg-[#f9f9f9]'} ${selectedIds.has(item.id) ? 'bg-green-50' : ''}`}>
+                    <td className="p-2 text-center align-top pt-4">
                       <input
                         type="checkbox"
                         checked={selectedIds.has(item.id)}
                         onChange={() => toggleSelect(item.id)}
                       />
                     </td>
-                    <td className="p-3 align-top max-md:block max-md:p-0">
-                      <div className="flex items-center gap-3 max-md:flex-col max-md:items-stretch max-md:gap-2">
+                    <td className="p-3 md:max-xl:px-2 align-top">
+                      <div className="flex items-center gap-3 md:max-xl:gap-2">
                         {item.image_url ? (
-                          <div className="w-14 h-14 flex-shrink-0 border border-[#ccd0d4] bg-gray-50 overflow-hidden shadow-sm max-md:h-44 max-md:w-full">
+                          <div className="w-14 h-14 md:max-xl:w-11 md:max-xl:h-11 flex-shrink-0 border border-[#ccd0d4] bg-gray-50 overflow-hidden shadow-sm">
                             <img src={item.image_url} className="w-full h-full object-cover" alt="" />
                           </div>
                         ) : (
-                          <div className="w-14 h-14 flex-shrink-0 border border-dashed border-amber-300 bg-amber-50 rounded flex items-center justify-center max-md:h-24 max-md:w-full">
+                          <div className="w-14 h-14 md:max-xl:w-11 md:max-xl:h-11 flex-shrink-0 border border-dashed border-amber-300 bg-amber-50 rounded flex items-center justify-center">
                             <AlertTriangle className="w-6 h-6 text-amber-500" />
                           </div>
                         )}
-                        <div className="flex flex-col gap-1 min-w-0 max-md:w-full">
+                        <div className="flex flex-col gap-1 min-w-0">
                           <div className="flex items-center gap-2">
                             {item.status === 'Archived' && <Recycle className="w-4 h-4 text-gray-400" />}
                             <Link href={`/admin/noticias/editar/${item.id}`} title={item.title} className="text-[#2271b1] font-bold text-[12px] min-[1500px]:text-[14px] leading-snug hover:text-[#135e96] line-clamp-2 break-words">
                               {item.title}
                             </Link>
                           </div>
-                          <div className="flex flex-nowrap items-center gap-x-1.5 whitespace-nowrap md:invisible md:group-hover:visible [@media(hover:none)]:md:!visible text-[11px] leading-none font-medium text-[#2271b1]">
+                          <div className="flex flex-nowrap items-center gap-x-1.5 md:max-xl:gap-x-[3px] md:max-xl:!text-[10px] whitespace-nowrap md:invisible md:group-hover:visible [@media(hover:none)]:md:!visible text-[11px] leading-none font-medium text-[#2271b1]">
                             <Link href={`/admin/noticias/editar/${item.id}`} className="hover:text-[#135e96]">Editar</Link>
                             <span className="text-gray-300">|</span>
                             <button onClick={() => handleQuickEdit(item)} className="hover:text-[#135e96]">Edição rápida</button>
@@ -637,7 +624,7 @@ export default function NewsAdminPage() {
                         </div>
                       </div>
                     </td>
-                    <td data-label="Categoria" className={`p-3 align-top max-md:inline-block max-md:p-0 max-md:pt-2 max-md:pr-1 max-md:text-[11px] ${LBL}`}>
+                    <td className={`p-3 md:max-xl:px-2 align-top`}>
                       <button
                         onClick={() => setFilterCategory(item.category)}
                         className="text-[#2271b1] hover:text-[#135e96] capitalize text-left"
@@ -650,21 +637,21 @@ export default function NewsAdminPage() {
                         </button>
                       ))}
                     </td>
-                    <td className="p-3 align-top text-[#50575e] max-md:inline-block max-md:p-0 max-md:pt-2 max-md:text-[11px]">
-                      <div className="flex flex-col leading-tight max-md:flex-row max-md:gap-1">
-                        <span className={SEP}>{item.status === 'Draft' ? 'Rascunho' : item.status === 'Archived' ? 'Arquivado' : String(item.status).toLowerCase() === 'scheduled' ? 'Agendada' : String(item.status).toLowerCase() === 'pending' ? 'Pendente' : 'Publicado'}</span>
-                        <span className={SEP}>{new Date(item.date).toLocaleDateString('pt-PT')}<span className="max-md:hidden"> às {new Date(item.date).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</span></span>
+                    <td className="p-3 md:max-xl:px-2 align-top text-[#50575e]">
+                      <div className="flex flex-col leading-tight">
+                        <span>{item.status === 'Draft' ? 'Rascunho' : item.status === 'Archived' ? 'Arquivado' : String(item.status).toLowerCase() === 'scheduled' ? 'Agendada' : String(item.status).toLowerCase() === 'pending' ? 'Pendente' : 'Publicado'}</span>
+                        <span>{new Date(item.date).toLocaleDateString('pt-PT')}<span> às {new Date(item.date).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</span></span>
                       </div>
                     </td>
-                    <td className="p-3 align-top text-[#50575e] max-md:hidden">
+                    <td className="p-3 md:max-xl:px-2 align-top text-[#50575e]">
                       <div className="flex flex-col items-start">
                         <svg className="w-5 h-5 text-green-600 mb-1" viewBox="0 0 24 24" fill="currentColor">
                           <path d="M5 19h14V5H5v14zm2-2v-4h2v4H7zm4 0v-8h2v8h-2zm4 0v-6h2v6h-2z" />
                         </svg>
-                        <span className="font-bold text-[#1d2327]">{item.views || 0} leituras</span>
+                        <span className="font-bold text-[#1d2327] whitespace-nowrap md:max-xl:text-[11px]">{item.views || 0} leituras</span>
                       </div>
                     </td>
-                    <td className="p-3 align-top text-left max-md:hidden">
+                    <td className="p-3 md:max-xl:pl-2 align-top text-left">
                       {(() => {
                         const checks = seoChecks(item);
                         const ok = checks.filter((c) => c.ok).length;
@@ -687,9 +674,10 @@ export default function NewsAdminPage() {
                   </tr>
 
                   {quickEditId === item.id && (
-                    <tr className="bg-[#f6f7f7] border-b border-[#ccd0d4] max-md:block">
-                      <td colSpan={6} className="p-6 max-md:block max-md:p-3">
-                        <div className="w-full">
+                    <tr className="bg-[#f6f7f7] border-b border-[#ccd0d4]">
+                      <td colSpan={6} className="p-6 max-md:p-3">
+                        {/* No telemóvel o formulário fica à largura do ecrã, mesmo com a lista deslizada. */}
+                        <div className="w-full max-md:sticky max-md:left-3 max-md:w-[calc(100vw-3rem)]">
                           <h4 className="text-[13px] min-[1500px]:text-[14px] font-bold uppercase text-[#1d2327] mb-4">Edição Rápida</h4>
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                             <div className="space-y-4">
@@ -752,13 +740,15 @@ export default function NewsAdminPage() {
                               <div>
                                 <label className="block text-[11px] min-[1500px]:text-[12px] font-bold mb-1">Estado</label>
                                 <AdminSelect
-                                  value={editForm.status || 'Published'}
+                                  value={String(editForm.status || 'published').toLowerCase()}
                                   onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
                                   className="w-full h-8 px-2 border border-[#ccd0d4] rounded-[3px] text-[12px] min-[1500px]:text-sm"
                                 >
-                                  <option value="Published">Publicado</option>
-                                  <option value="Draft">Rascunho</option>
-                                  <option value="Archived">Arquivado</option>
+                                  {(hasPermission(user?.role ?? '', 'publicar_artigos') || String(item.status || 'published').toLowerCase() === 'published') && <option value="published">Publicado</option>}
+                                  <option value="pending">Pendente para revisão</option>
+                                  <option value="draft">Rascunho</option>
+                                  <option value="archived">Arquivado</option>
+                                  {String(item.status).toLowerCase() === 'scheduled' && <option value="scheduled">Agendada</option>}
                                 </AdminSelect>
                               </div>
                             </div>

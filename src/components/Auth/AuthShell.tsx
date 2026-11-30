@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Poppins } from 'next/font/google';
 import { AlertCircle } from 'lucide-react';
+import PasswordInput from '@/components/PasswordInput';
 
 // Letra do modelo (Poppins), só nas páginas de entrada: login, registo e recuperar senha.
 const poppins = Poppins({ subsets: ['latin'], weight: ['400', '500', '600', '700'], style: ['normal', 'italic'] });
@@ -15,18 +16,19 @@ export const AUTH_BUTTON =
 /** Link de texto sublinhado (vermelho ao passar o rato). */
 export const AUTH_LINK = 'border-b border-[#1d1d1d] text-[#1d1d1d] transition-colors hover:border-[#d6101c] hover:text-[#d6101c]';
 
+const AUTH_INPUT = 'h-full min-w-0 bg-transparent pl-3 text-[13px] italic text-[#1d1d1d] outline-none placeholder:italic placeholder:text-gray-400';
+
 /** Campo: caixa branca com barra de cor à esquerda, brilho suave, ícone, traço vertical e texto em itálico. */
 export function AuthField({ icon: Icon, label, ...props }: { icon: React.ElementType; label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div className="flex h-[44px] items-center border-l-[4px] border-[#0f6e3a] bg-white text-left shadow-[0_0_16px_rgba(0,166,81,0.22)] md:h-[54px]">
       <Icon className="mx-3 h-5 w-5 shrink-0 text-gray-500" strokeWidth={1.5} />
       <span className="h-4 w-px shrink-0 bg-gray-400" />
-      <input
-        aria-label={label}
-        placeholder={label}
-        {...props}
-        className="h-full min-w-0 flex-1 bg-transparent pl-3 pr-3 text-[13px] italic text-[#1d1d1d] outline-none placeholder:italic placeholder:text-gray-400"
-      />
+      {props.type === 'password' ? (
+        <PasswordInput aria-label={label} placeholder={label} {...props} wrapperClassName="h-full min-w-0 flex-1" className={AUTH_INPUT} />
+      ) : (
+        <input aria-label={label} placeholder={label} {...props} className={`${AUTH_INPUT} flex-1 pr-3`} />
+      )}
     </div>
   );
 }

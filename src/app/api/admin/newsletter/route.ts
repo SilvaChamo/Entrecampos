@@ -17,7 +17,7 @@ export async function GET() {
     const card = (p: (typeof all.posts)[number]) => ({ slug: p.slug, title: p.title, category: p.category, categorySlug: p.categorySlug, color: colors[p.categorySlug] ?? defaultCategoryColor(p.categorySlug), date: p.date, image: p.image ?? null, excerpt: p.excerpt ?? '' });
     return NextResponse.json({
       subscribers,
-      queue: queue.map((p) => ({ slug: p.slug, title: p.title, category: p.category, categorySlug: p.categorySlug, date: p.date, image: p.image ?? null, excerpt: p.excerpt ?? '' })),
+      queue: queue.map(card), // com a cor da categoria: a fila mostra-se dentro do modelo do e-mail
       schedules: schedules
         .sort((a, b) => a.at.localeCompare(b.at))
         .map((x) => ({ ...x, posts: x.slugs.map((slug) => all.posts.find((p) => p.slug === slug)).filter((p): p is (typeof all.posts)[number] => Boolean(p)).map(card) })),

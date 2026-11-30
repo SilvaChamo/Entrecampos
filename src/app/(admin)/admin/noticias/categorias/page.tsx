@@ -192,27 +192,26 @@ export default function CategoriasPage() {
     // Contagens reais: vêm das notícias publicadas (as mesmas contas do site público).
     fetch('/api/admin/categories', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : { items: [] }))
-      .then((data: { items?: { slug: string; label: string; count: number }[]; colors?: Record<string, string> }) => {
-        if (!alive) return;
-        const real = data.items ?? [];
+      .then((data: { items?: { slug: string; label: string; count: number }[]; colors?: Record<string, string>; names?: Record<string, string>; added?: string[]; removed?: string[]; descriptions?: Record<string, string> }) => {
+        if (!alive || !data.items) return;
+        const real = new Map(data.items.map((r) => [r.slug, r]));
         if (data.colors) {
           adminCacheSet('categories-colors', data.colors);
           setColors(data.colors);
         }
-        setCategories((prev) => {
-          const known = new Map(prev.map((c) => [c.slug, c]));
-          const merged = real.map((r, i) => ({
-            id: known.get(r.slug)?.id ?? 1000 + i,
-            name: known.get(r.slug)?.name ?? r.label,
-            slug: r.slug,
-            count: r.count,
-            description: known.get(r.slug)?.description ?? '',
+        // As de origem, as acrescentadas e as que já têm notícias; uma eliminada só volta se tiver notícias.
+        const base = new Map(INITIAL_CATEGORIES.map((c) => [c.slug, c]));
+        const all = [...new Set([...real.keys(), ...base.keys(), ...(data.added ?? [])])]
+          .filter((slug) => real.has(slug) || !data.removed?.includes(slug))
+          .map((slug, i) => ({
+            id: base.get(slug)?.id ?? 1000 + i,
+            name: data.names?.[slug] ?? base.get(slug)?.name ?? real.get(slug)?.label ?? slug,
+            slug,
+            count: real.get(slug)?.count ?? 0,
+            description: data.descriptions?.[slug] ?? base.get(slug)?.description ?? '',
           }));
-          const rest = prev.filter((c) => !real.some((r) => r.slug === c.slug)).map((c) => ({ ...c, count: 0 }));
-          const all = [...merged, ...rest];
-          adminCacheSet('categories-page', all);
-          return all;
-        });
+        adminCacheSet('categories-page', all);
+        setCategories(all);
       })
       .catch(() => {})
       .finally(() => alive && setLoading(false));
@@ -269,28 +268,53 @@ export default function CategoriasPage() {
     }
   };
 
+  /** Pedido à lista de categorias; mostra o erro do servidor e diz se correu bem. */
+  const send = async (url: string, method: string, body?: object) => {
+    try {
+      const res = await fetch(url, { method, credentials: 'include', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Erro ${res.status} ao guardar a categoria.`);
+      setError(null);
+      return true;
+    } catch (err: any) {
+      setError(err?.message || 'Não foi possível guardar a categoria.');
+      return false;
+    }
+  };
+
+  /** A lista mudou: fica também na cópia que a página mostra ao abrir. */
+  const keep = (next: typeof INITIAL_CATEGORIES) => {
+    adminCacheSet('categories-page', next);
+    setCategories(next);
+  };
+
   const handleSave = async (id: number) => {
     const { color, ...rest } = editForm;
     const original = categories.find((c) => c.id === id);
-    if (!(await saveName(rest.slug, rest.name, original?.name ?? ''))) return;
-    if (!(await saveColor(rest.slug, color))) return;
-    setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, ...rest } : c)));
+    if (!original) return;
+    // O endereço (slug) nunca muda: as notícias e as ligações continuam a apontar para ele.
+    const slug = original.slug;
+    if (!(await saveName(slug, rest.name, original.name))) return;
+    if (rest.description !== original.description && !(await send('/api/admin/categories', 'PUT', { slug, description: rest.description }))) return;
+    if (!(await saveColor(slug, color))) return;
+    keep(categories.map((c) => (c.id === id ? { ...c, name: rest.name.trim() || original.name, description: rest.description } : c)));
     setIsEditing(null);
   };
 
   const handleAdd = async () => {
     if (!newForm.name) return;
     const slug = slugFrom(newForm.slug || newForm.name);
+    if (!(await send('/api/admin/categories', 'POST', { slug, name: newForm.name, description: newForm.description }))) return;
     if (!(await saveColor(slug, newForm.color))) return;
-    const newCategory = { id: Date.now(), name: newForm.name, slug, count: 0, description: newForm.description };
-    setCategories((prev) => [...prev, newCategory]);
+    keep([...categories, { id: Date.now(), name: newForm.name.trim(), slug, count: 0, description: newForm.description }]);
     setNewForm(EMPTY_FORM);
     setIsAdding(false);
   };
 
-  const handleDelete = (id: number) => {
-    if (!confirm('Tem a certeza que deseja eliminar esta categoria?')) return;
-    setCategories((prev) => prev.filter((c) => c.id !== id));
+  const handleDelete = async (id: number) => {
+    const category = categories.find((c) => c.id === id);
+    if (!category || !confirm(`Tem a certeza que deseja eliminar a categoria «${category.name}»?`)) return;
+    if (await send(`/api/admin/categories?slug=${encodeURIComponent(category.slug)}`, 'DELETE')) keep(categories.filter((c) => c.id !== id));
   };
 
   return (

@@ -5,13 +5,13 @@ import { ArrowLeft, Download, Eye, FileUp, Save, Send, Trash2, UserPlus, X } fro
 import { SkeletonContent, SkeletonHeader } from '@/components/Admin/Skeleton';
 import { adminCacheGet, adminCacheSet } from '@/lib/admin-cache';
 import AdminSelect from '@/components/Admin/AdminSelect';
+import Paginacao from '@/components/Paginacao';
 import NewsletterAgenda, { EmailPreview, NewsletterPreviews, type AgendaItem } from '@/components/Admin/NewsletterAgenda';
 import NewsletterAds from '@/components/Admin/NewsletterAds';
 
 type Subscriber = { id: string; email: string; created_at: string };
-type QueueItem = { slug: string; title: string; category: string; date: string; image: string | null; excerpt: string };
 type SendRecord = { at: string; recipients: number; sent: number; failed: number; news: number; posts?: AgendaItem['posts']; ads?: string[] };
-type Summary = { subscribers: Subscriber[]; queue: QueueItem[]; schedules: AgendaItem[]; lastSentAt: string | null; history: SendRecord[]; smtp: boolean };
+type Summary = { subscribers: Subscriber[]; queue: AgendaItem['posts']; schedules: AgendaItem[]; lastSentAt: string | null; history: SendRecord[]; smtp: boolean };
 
 const PAGE_SIZE = 50;
 const fmt = (iso: string) => new Date(iso).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Maputo' });
@@ -251,7 +251,7 @@ export default function NewsletterPage() {
                 role="tab"
                 aria-selected={tab === key}
                 onClick={() => setTab(key)}
-                className={`relative -mb-px h-10 rounded-t-md border border-b-0 px-4 text-[14px] ${tab === key ? 'z-10 border-[#ccd0d4] bg-white text-[#1d2327]' : 'border-transparent text-[#50575e] hover:text-[#00a651]'}`}
+                className={`relative -mb-px h-10 whitespace-nowrap rounded-t-md border border-b-0 px-2 text-[11px] min-[1100px]:px-2.5 min-[1100px]:text-[12px] min-[1240px]:px-4 min-[1240px]:text-[14px] ${tab === key ? 'z-10 border-[#ccd0d4] bg-white text-[#1d2327]' : 'border-transparent text-[#50575e] hover:text-[#00a651]'}`}
               >
                 {label}
               </button>
@@ -269,7 +269,8 @@ export default function NewsletterPage() {
             <>
           {/* Fila: notícias novas que seguem na próxima newsletter */}
           <div className={data.queue.length === 0 && data.schedules.some((x) => x.status === 'pending') ? 'hidden' : 'mb-6'}>
-            <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-end gap-3 max-sm:flex-col max-sm:items-stretch">
+              {data.queue.length > 0 && <h3 className="mr-auto text-[#1d2327] max-sm:mr-0"><span className="max-sm:block">Fila para o envio das 20h:</span> <span className="max-sm:block">{data.queue.length} {data.queue.length === 1 ? 'notícia' : 'notícias'}</span></h3>}
               {confirmSend ? (
                 <div className="flex items-center gap-2 text-[13px]">
                   <span>Enviar já a {data.subscribers.length} subscritores?</span>
@@ -289,28 +290,7 @@ export default function NewsletterPage() {
             {data.queue.length === 0 ? (
               data.schedules.some((x) => x.status === 'pending') ? null : <div className="rounded-lg border border-[#ccd0d4] bg-white p-6 text-center text-[13px] text-[#50575e]">Sem notícias novas desde o último envio.</div>
             ) : (
-              <ul className="grid grid-flow-dense gap-4 [grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]">
-                {data.queue.map((n, idx) => (
-                  <li key={n.slug} className={idx === 0 && data.queue.length > 2 ? 'sm:col-span-2 sm:row-span-2' : ''}>
-                    <a
-                      href={`/noticias/${n.slug}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex h-full flex-col overflow-hidden rounded-lg border border-[#ccd0d4] bg-white hover:border-[#00a651] hover:shadow-md"
-                    >
-                      <div className={`relative w-full overflow-hidden bg-[#e5e7e9] ${idx === 0 && data.queue.length > 2 ? 'aspect-[16/9]' : 'aspect-[16/10]'}`}>
-                        {n.image && <img src={n.image} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />}
-                      </div>
-                      <div className="flex flex-1 flex-col p-3">
-                        <span className="text-[11px] uppercase tracking-wide text-[#00a651]">{n.category}</span>
-                        <span className={`mt-1 line-clamp-3 leading-snug text-[#1d2327] group-hover:text-[#00a651] ${idx === 0 && data.queue.length > 2 ? 'text-[19px]' : 'text-[15px]'}`}>{n.title}</span>
-                        {idx === 0 && data.queue.length > 2 && n.excerpt && <span className="mt-2 line-clamp-3 text-[13px] text-[#50575e]">{n.excerpt}</span>}
-                        <span className="mt-auto pt-2 text-[12px] text-[#50575e]">{fmt(n.date)}</span>
-                      </div>
-                    </a>
-                  </li>
-                ))}
-              </ul>
+              <EmailPreview item={{ id: 'fila', at: '', slugs: data.queue.map((n) => n.slug), status: 'pending', posts: data.queue }} editable={false} onRemove={() => {}} onMove={() => {}} />
             )}
           </div>
 
@@ -402,25 +382,25 @@ export default function NewsletterPage() {
               </div>
             </div>
             <div className="overflow-hidden rounded-lg border border-[#ccd0d4] bg-white">
-              <table className="ec-cards w-full border-collapse text-[13px] max-md:block">
-                <thead className="max-md:hidden">
+              <table className="w-full border-collapse text-[13px]">
+                <thead>
                   <tr className="border-b border-[#ccd0d4] bg-[#f6f7f7] text-left font-bold">
                     <th className="p-4">E-mail</th>
                     <th className="p-4">Subscrito em</th>
                     <th className="p-4 text-right">Acções</th>
                   </tr>
                 </thead>
-                <tbody className="max-md:block">
+                <tbody>
                   {visible.length === 0 ? (
-                    <tr className="max-md:block">
-                      <td colSpan={3} className="p-4 text-center text-[#50575e] max-md:block">Ainda não há subscritores.</td>
+                    <tr>
+                      <td colSpan={3} className="p-4 text-center text-[#50575e]">Ainda não há subscritores.</td>
                     </tr>
                   ) : (
                     visible.map((s, idx) => (
-                      <tr key={s.id} className={`group border-b border-[#f0f0f1] max-md:relative max-md:block max-md:px-3 max-md:py-0.5 ${idx % 2 === 0 ? 'bg-white' : 'bg-[#f9f9f9]'}`}>
-                        <td className="px-4 py-1.5 text-[#1d2327] group-hover:text-[#00a651] max-md:block max-md:px-0 max-md:pb-2 max-md:pt-0 max-md:text-[12px] max-md:[overflow-wrap:anywhere] max-md:before:block max-md:before:font-bold max-md:before:leading-7 max-md:before:text-[#646970] max-md:before:content-['E-mail:']">{s.email}</td>
-                        <td className="px-4 py-1.5 text-[#50575e] group-hover:text-[#00a651] max-md:hidden">{fmt(s.created_at)}</td>
-                        <td className="px-4 py-1.5 text-right max-md:absolute max-md:right-3 max-md:top-0.5 max-md:p-0">
+                      <tr key={s.id} className={`group border-b border-[#f0f0f1] ${idx % 2 === 0 ? 'bg-white' : 'bg-[#f9f9f9]'}`}>
+                        <td className="px-4 py-1.5 text-[#1d2327] group-hover:text-[#00a651]">{s.email}</td>
+                        <td className="px-4 py-1.5 text-[#50575e] group-hover:text-[#00a651]">{fmt(s.created_at)}</td>
+                        <td className="px-4 py-1.5 text-right">
                           {confirmDelete === s.id ? (
                             <span className="inline-flex items-center gap-2 text-[12px]">
                               Remover?
@@ -428,7 +408,7 @@ export default function NewsletterPage() {
                               <button onClick={() => setConfirmDelete(null)} className="rounded px-2 py-1 text-[#50575e] hover:text-[#00a651]">Não</button>
                             </span>
                           ) : (
-                            <button onClick={() => setConfirmDelete(s.id)} aria-label={`Remover ${s.email}`} className="inline-flex h-9 w-9 items-center justify-center rounded text-red-600 hover:text-[#00a651] max-md:h-7 max-md:w-7">
+                            <button onClick={() => setConfirmDelete(s.id)} aria-label={`Remover ${s.email}`} className="inline-flex h-9 w-9 items-center justify-center rounded text-red-600 hover:text-[#00a651]">
                               <Trash2 className="h-4 w-4" />
                             </button>
                           )}
@@ -439,13 +419,7 @@ export default function NewsletterPage() {
                 </tbody>
               </table>
             </div>
-            {pages > 1 && (
-              <div className="mt-3 flex items-center justify-end gap-2 text-[13px] text-[#50575e]">
-                <button onClick={() => setPage(current - 1)} disabled={current <= 1} className={`${btn} border border-[#ccd0d4] bg-white hover:text-[#00a651] disabled:opacity-50`}>‹ Anterior</button>
-                <span>{current} / {pages}</span>
-                <button onClick={() => setPage(current + 1)} disabled={current >= pages} className={`${btn} border border-[#ccd0d4] bg-white hover:text-[#00a651] disabled:opacity-50`}>Seguinte ›</button>
-              </div>
-            )}
+            <Paginacao page={current} pages={pages} total={filtered.length} unit="subscritores" onPage={setPage} />
           </div>
 
             </>

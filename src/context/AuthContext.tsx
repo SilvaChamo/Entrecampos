@@ -15,7 +15,7 @@ export type User = AppUser;
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<AppUser>;
   logout: () => Promise<void>;
   register: (name: string, email: string, password: string, role: UserRole) => Promise<void>;
   setRole: (role: UserRole) => void;
@@ -91,8 +91,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    // Quem entra começa sempre no seu próprio papel (o «ver como» da visita anterior não passa).
+    setViewAsState(null);
+    try {
+      sessionStorage.removeItem(VIEW_AS_KEY);
+    } catch {
+      /* sem armazenamento */
+    }
     applyUser(data.user);
     setLoading(false);
+    return data.user as AppUser;
   };
 
   const logout = async () => {

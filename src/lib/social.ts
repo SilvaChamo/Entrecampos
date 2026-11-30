@@ -1,15 +1,16 @@
 import 'server-only';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
+import { changeSettings, isMetricoolNetwork, metricoolConnected, metricoolPublish, networkOn, type MetricoolKeys, type MetricoolNetwork, type SettingsRow } from '@/lib/metricool';
 
 /**
- * Partilha automática de notícias nas redes sociais (Graph API da Meta).
+ * Partilha automática de notícias nas redes sociais: pelas redes ligadas na Metricool ou, em alternativa, directamente (Meta e LinkedIn).
  * O token e os IDs ficam só no servidor (cifrados na base de dados ou em variáveis de ambiente): nunca seguem para o navegador.
  */
 
-export type Network = 'facebook' | 'reels' | 'instagram' | 'linkedin';
-export const NETWORKS: Network[] = ['facebook', 'reels', 'instagram', 'linkedin'];
-export const NETWORK_LABEL: Record<Network, string> = { facebook: 'Facebook (Página)', reels: 'Facebook Reels', instagram: 'Instagram', linkedin: 'LinkedIn (Página)' };
+export type Network = 'facebook' | 'reels' | 'instagram' | 'linkedin' | 'twitter' | 'threads' | 'bluesky';
+export const NETWORKS: Network[] = ['facebook', 'reels', 'instagram', 'linkedin', 'twitter', 'threads', 'bluesky'];
+export const NETWORK_LABEL: Record<Network, string> = { facebook: 'Facebook (Página)', reels: 'Facebook Reels', instagram: 'Instagram', linkedin: 'LinkedIn (Página)', twitter: 'X (Twitter)', threads: 'Threads', bluesky: 'Bluesky' };
 
 /** ok = publicado; erro = falhou; ignorado = não se aplicava (ex.: Reel sem vídeo); ja = já tinha sido partilhado. */
 export type NetworkResult = { network: Network; status: 'ok' | 'erro' | 'ignorado' | 'ja'; message: string; postId?: string };
@@ -34,8 +35,8 @@ export function db() {
 /* ---------- Chaves (só servidor) ---------- */
 
 /** Chaves das redes. A tabela site_content é legível com a chave pública, por isso os segredos vão cifrados (AES-256-GCM) com uma chave que só o servidor tem. */
-export type KeyName = 'metaPageId' | 'metaPageToken' | 'metaIgId' | 'linkedinOrgId' | 'linkedinToken';
-export const KEY_NAMES: KeyName[] = ['metaPageId', 'metaPageToken', 'metaIgId', 'linkedinOrgId', 'linkedinToken'];
+export type KeyName = 'metaPageId' | 'metaPageToken' | 'metaIgId' | 'linkedinOrgId' | 'linkedinToken' | 'metricoolToken' | 'metricoolUserId' | 'metricoolBlogId';
+export const KEY_NAMES: KeyName[] = ['metaPageId', 'metaPageToken', 'metaIgId', 'linkedinOrgId', 'linkedinToken', 'metricoolToken', 'metricoolUserId', 'metricoolBlogId'];
 const KEYS_SLUG = 'entrecampos_social_chaves';
 const ENV_KEYS: Record<KeyName, string> = {
   metaPageId: 'META_PAGE_ID',
@@ -43,6 +44,9 @@ const ENV_KEYS: Record<KeyName, string> = {
   metaIgId: 'META_IG_USER_ID',
   linkedinOrgId: 'LINKEDIN_ORGANIZATION_ID',
   linkedinToken: 'LINKEDIN_ACCESS_TOKEN',
+  metricoolToken: 'METRICOOL_USER_TOKEN',
+  metricoolUserId: 'METRICOOL_USER_ID',
+  metricoolBlogId: 'METRICOOL_BLOG_ID',
 };
 
 function cipherKey() {
@@ -133,13 +137,48 @@ export async function linkedinKeys() {
   return { orgId: k.linkedinOrgId, token: k.linkedinToken };
 }
 
-/** Quais as redes que têm as chaves necessárias (sem tocar na Meta). */
+/* ---------- Metricool ---------- */
+
+export type MetricoolState = { configured: boolean; keys: MetricoolKeys; networks: MetricoolNetwork[]; error?: string; /** Desligada no painel: os dados ficam guardados, mas nada segue por lá. */ off?: boolean };
+let mcCache: { id: string; at: number; value: Promise<MetricoolState> } | null = null;
+
+/** Redes ligadas na Metricool, com guarda de 60 s (20 s se falhar); `fresh` pergunta de novo (quem acabou de ligar uma rede vê-a logo). */
+export async function metricool(fresh = false): Promise<MetricoolState> {
+  const k = await loadKeys();
+  const keys = { token: k.metricoolToken, userId: k.metricoolUserId, blogId: k.metricoolBlogId };
+  if (!keys.token || !keys.userId || !keys.blogId) return { configured: false, keys, networks: [] };
+  if ((await readRow<SettingsRow>(SETTINGS_SLUG))?.semMetricool === true) return { configured: true, keys, networks: [], off: true };
+  const id = `${keys.token}|${keys.userId}|${keys.blogId}`;
+  if (!fresh && mcCache?.id === id && Date.now() - mcCache.at < 60_000) return mcCache.value;
+  // Guarda o próprio pedido: quem chega ao mesmo tempo espera pela mesma resposta.
+  const entry = { id, at: Date.now() } as NonNullable<typeof mcCache>;
+  entry.value = metricoolConnected(keys).then(
+    (networks): MetricoolState => ({ configured: true, keys, networks }),
+    (e): MetricoolState => {
+      entry.at -= 40_000;
+      return { configured: true, keys, networks: [], error: e instanceof Error ? e.message : 'Sem resposta da Metricool.' };
+    },
+  );
+  mcCache = entry;
+  return entry.value;
+}
+
+/** Quais as redes por onde se pode publicar: ligadas na Metricool ou com chaves próprias (sem tocar na Meta). */
 export async function configured(): Promise<Record<Network, boolean>> {
   const k = await loadKeys();
+  const via = new Set<Network>((await metricool()).networks);
   const { metaPageId: pageId, metaPageToken: token, metaIgId: igId } = k;
   const page = Boolean(pageId && token);
   const li = await linkedinKeys();
-  return { facebook: page, reels: page, instagram: Boolean(token && (igId || pageId)), linkedin: Boolean(li.orgId && li.token) };
+  return {
+    facebook: page || via.has('facebook'),
+    reels: page,
+    instagram: Boolean(token && (igId || pageId)) || via.has('instagram'),
+    linkedin: Boolean(li.orgId && li.token) || via.has('linkedin'),
+    twitter: via.has('twitter'),
+    threads: via.has('threads'),
+    bluesky: via.has('bluesky'),
+  };
 }
 
 /* ---------- Definições (escolha das redes) e registo de partilhas, em site_content ---------- */
@@ -186,17 +225,20 @@ async function writeRow(slug: string, news: unknown) {
 }
 
 export async function loadSettings(): Promise<SocialSettings> {
-  const row = await readRow<Partial<SocialSettings>>(SETTINGS_SLUG);
-  return { facebook: row?.facebook === true, reels: row?.reels === true, instagram: row?.instagram === true, linkedin: row?.linkedin === true };
+  const [row, mc] = await Promise.all([readRow<SettingsRow>(SETTINGS_SLUG), metricool()]);
+  return Object.fromEntries(NETWORKS.map((n) => [n, networkOn(row, mc.networks, n)])) as SocialSettings;
 }
 
 export async function saveSettings(s: Partial<SocialSettings>) {
+  const changes = Object.fromEntries(NETWORKS.flatMap((n) => (typeof s[n] === 'boolean' ? [[n, s[n] as boolean]] : [])));
   // Leitura estrita: se falhar, não se grava (senão as outras redes voltariam a "desligado").
-  const row = await readRowStrict<Partial<SocialSettings>>(SETTINGS_SLUG);
-  const current: SocialSettings = { facebook: row?.facebook === true, reels: row?.reels === true, instagram: row?.instagram === true, linkedin: row?.linkedin === true };
-  const next: SocialSettings = { facebook: s.facebook ?? current.facebook, reels: s.reels ?? current.reels, instagram: s.instagram ?? current.instagram, linkedin: s.linkedin ?? current.linkedin };
-  await writeRow(SETTINGS_SLUG, next);
-  return next;
+  if (Object.keys(changes).length) await writeRow(SETTINGS_SLUG, changeSettings((await readRowStrict<SettingsRow>(SETTINGS_SLUG)) ?? {}, changes));
+  return loadSettings();
+}
+
+/** Liga ou desliga a partilha pela Metricool sem apagar os dados de ligação. */
+export async function saveMetricool(on: boolean) {
+  await writeRow(SETTINGS_SLUG, { ...((await readRowStrict<SettingsRow>(SETTINGS_SLUG)) ?? {}), semMetricool: !on });
 }
 
 /** Perfis (endereços públicos) das redes sociais que o EntreCAMPOS usa: não são segredos, por isso ficam na base de dados. */
@@ -299,7 +341,10 @@ export async function connectionStatus(): Promise<ConnectionState[]> {
   const { pageId, igId } = await metaKeys();
   const ok = await configured();
   const out: ConnectionState[] = [];
-  if (!ok.facebook) out.push({ network: 'facebook', state: 'sem-chaves', detail: 'Faltam o ID e o token da Página.' });
+  const via = new Set<Network>((await metricool()).networks);
+  const byMetricool = (network: ConnectionState['network']): ConnectionState => ({ network, state: 'ligado', detail: 'Pela Metricool.' });
+  if (via.has('facebook')) out.push(byMetricool('facebook'));
+  else if (!ok.facebook) out.push({ network: 'facebook', state: 'sem-chaves', detail: 'Faltam o ID e o token da Página.' });
   else {
     try {
       const p = await graph<{ name?: string }>(pageId, { fields: 'name' }, 'GET');
@@ -308,7 +353,8 @@ export async function connectionStatus(): Promise<ConnectionState[]> {
       out.push({ network: 'facebook', state: 'erro', detail: errText(e) });
     }
   }
-  if (!ok.instagram) out.push({ network: 'instagram', state: 'sem-chaves', detail: 'Usa a ligação do Facebook: falta ligar a Página (ID e token).' });
+  if (via.has('instagram')) out.push(byMetricool('instagram'));
+  else if (!ok.instagram) out.push({ network: 'instagram', state: 'sem-chaves', detail: 'Usa a ligação do Facebook: falta ligar a Página (ID e token).' });
   else if (!igId) out.push({ network: 'instagram', state: 'erro', detail: 'A Página do Facebook não tem nenhuma conta Instagram Business ligada. Ligue-a nas definições da Página.' });
   else {
     try {
@@ -319,7 +365,8 @@ export async function connectionStatus(): Promise<ConnectionState[]> {
     }
   }
   const li = await linkedinKeys();
-  if (!ok.linkedin) out.push({ network: 'linkedin', state: 'sem-chaves', detail: li.orgId ? 'Falta o token de acesso.' : li.token ? 'Falta o ID da Página.' : 'Faltam o ID da Página e o token de acesso.' });
+  if (via.has('linkedin')) out.push(byMetricool('linkedin'));
+  else if (!ok.linkedin) out.push({ network: 'linkedin', state: 'sem-chaves', detail: li.orgId ? 'Falta o token de acesso.' : li.token ? 'Falta o ID da Página.' : 'Faltam o ID da Página e o token de acesso.' });
   else {
     try {
       const r = await linkedin(`organizations/${li.orgId}`, undefined, 'GET');
@@ -440,12 +487,13 @@ export async function shareNews(newsId: string, wanted: Network[], opts: { force
   const settings = await loadSettings();
   const ok = await configured();
   const done = await loadShares(newsId);
+  const mc = await metricool();
   const d = await describe(news);
   const results: NetworkResult[] = [];
 
   for (const network of NETWORKS.filter((n) => wanted.includes(n))) {
     if (!ok[network]) {
-      results.push({ network, status: 'erro', message: 'Rede sem chaves configuradas no servidor.' });
+      results.push({ network, status: 'erro', message: mc.error || 'Rede por ligar (Metricool ou chaves da rede).' });
       continue;
     }
     if (!settings[network]) {
@@ -461,7 +509,8 @@ export async function shareNews(newsId: string, wanted: Network[], opts: { force
       continue;
     }
     try {
-      const id = network === 'facebook' ? await postFacebook(d) : network === 'reels' ? await postReel(d) : network === 'linkedin' ? await postLinkedin(d) : await postInstagram(d);
+      const id = isMetricoolNetwork(network) && mc.networks.includes(network) ? await metricoolPublish(mc.keys, network, d)
+        : network === 'facebook' ? await postFacebook(d) : network === 'reels' ? await postReel(d) : network === 'linkedin' ? await postLinkedin(d) : await postInstagram(d);
       try {
         await rememberShare(newsId, network, id || 'sem-id');
       } catch {

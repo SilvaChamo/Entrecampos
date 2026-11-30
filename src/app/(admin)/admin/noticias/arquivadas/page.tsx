@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { adminCacheGet, adminCacheSet, cachedNewsWithStatus } from '@/lib/admin-cache';
+import { adminCacheGet, cachedNewsWithStatus } from '@/lib/admin-cache';
 import Link from 'next/link';
 import { RefreshCw, RotateCcw, Trash2, Archive, AlertTriangle } from 'lucide-react';
 import Spinner from '@/components/Common/Spinner';
@@ -30,10 +30,10 @@ export default function ArquivadasPage() {
     if (adminCacheGet('news') === undefined) setLoading(true);
     // Lê no servidor: com a chave pública do navegador as notícias que não estão publicadas não aparecem.
     try {
-      const res = await fetch('/api/admin/news/list', { credentials: 'include' });
+      // `estado`: de todas as categorias, Opinião incluída.
+      const res = await fetch('/api/admin/news/list?estado=archived', { credentials: 'include', cache: 'no-store' });
       const body = await res.json().catch(() => ({}));
-      if (res.ok) adminCacheSet('news', body.items || []);
-      if (res.ok) setNews(((body.items || []) as NewsItem[]).filter((n) => String(n.status || '').toLowerCase() === 'archived'));
+      if (res.ok) setNews((body.items || []) as NewsItem[]);
     } catch { /* mantém a lista */ }
     setLoading(false);
   };
@@ -55,7 +55,7 @@ export default function ArquivadasPage() {
     const res = await fetch('/api/admin/news/status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids, status: 'Published' }),
+      body: JSON.stringify({ ids, status: 'published' }),
     });
     if (res.ok) {
       setNews(prev => prev.filter(n => !ids.includes(n.id)));

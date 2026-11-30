@@ -216,6 +216,11 @@ body {
   margin-right: 0;
 }
 
+/* Fotos antigas do WordPress (img com alignleft/alignright), lidas como as figuras do editor. */
+.blog-details img.ec-img-left { float: left; width: 40%; margin: 0.25rem 1.25rem 0 0; }
+.blog-details img.ec-img-right { float: right; width: 40%; margin: 0.25rem 0 0 1.25rem; }
+.blog-details img.ec-img-center { display: block; margin-left: auto; margin-right: auto; }
+
 .blog-details figure.ec-fig-left figcaption,
 .ec-editor .ProseMirror figure.ec-fig-left figcaption {
   text-align: left;
@@ -227,8 +232,30 @@ body {
   .blog-details figure.ec-fig-right {
     max-width: 50%;
   }
+  .blog-details img.ec-img-left, .blog-details img.ec-img-right { max-width: 50%; }
+  .blog-details img.ec-img-left { margin-right: 0.75rem; }
+  .blog-details img.ec-img-right { margin-left: 0.75rem; }
   .blog-details figure.ec-fig-left { margin-right: 0.75rem; }
   .blog-details figure.ec-fig-right { margin-left: 0.75rem; }
+}
+
+/* Duas fotos lado a lado: toda a largura, sem texto no meio, legenda de cada uma por baixo. */
+.blog-details .ec-fig-row,
+.ec-editor .ProseMirror .ec-fig-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  clear: both;
+  margin: 1rem 0;
+}
+
+.blog-details .ec-fig-row figure,
+.ec-editor .ProseMirror .ec-fig-row figure {
+  float: none;
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto !important;
+  margin: 0;
 }
 
 /* Editor: botões sobre a foto (aparecem ao passar o rato ou com a foto selecionada) e canto para mudar o tamanho. */
@@ -243,6 +270,7 @@ body {
   left: 6px;
   right: 6px;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 2px;
   z-index: 5;
 }
@@ -294,6 +322,33 @@ body {
 .ec-editor .ProseMirror figure.ProseMirror-selectednode .ec-fig-resize {
   display: block;
 }
+
+/* «+» nas laterais da foto centrada: juntar outra foto ao lado. Não aparece nas fotos à esquerda/direita nem dentro de uma linha de duas. */
+.ec-editor .ProseMirror .ec-fig-add {
+  display: none;
+  position: absolute;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin-top: -13px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 24px;
+  text-align: center;
+  color: #fff;
+  background: #00a651;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  cursor: pointer;
+  z-index: 5;
+}
+.ec-editor .ProseMirror .ec-fig-add-left { left: -13px; }
+.ec-editor .ProseMirror .ec-fig-add-right { right: -13px; }
+.ec-editor .ProseMirror figure:not(.ec-fig-left):not(.ec-fig-right):hover .ec-fig-add,
+.ec-editor .ProseMirror figure:not(.ec-fig-left):not(.ec-fig-right).ProseMirror-selectednode .ec-fig-add { display: block; }
+.ec-editor .ProseMirror .ec-fig-row .ec-fig-add { display: none !important; }
+.ec-editor .ProseMirror .ec-fig-row .ec-fig-bar > :not(.ec-fig-del):not(.ec-fig-crop):not(.ec-fig-orig),
+.ec-editor .ProseMirror .ec-fig-row .ec-fig-resize { display: none !important; }
 
 .ec-editor .ProseMirror .ProseMirror-selectednode { outline: 2px solid #00a651; }
 
@@ -391,42 +446,37 @@ body {
 }
 
 /* Painel no telemóvel e tablet pequeno: tudo numa só coluna, cada item na sua linha.
-   - Tabelas de listas viram cartões: o cabeçalho esconde-se e cada célula mostra o nome da coluna (data-label,
-     posto por AdminShell a partir do <thead>).
+   - Listas (tabelas com <thead>) ficam como no computador e deslizam para os lados.
    - Tabelas de formulário (nome | campo) ficam com o nome por cima do campo.
-   - Campos com largura máxima fixa passam a ocupar a largura toda.
-   A lista de notícias (.ec-cards) tem o seu próprio formato. */
+   - Campos com largura máxima fixa passam a ocupar a largura toda. */
 @media (max-width: 767px) {
-  .ec-admin table:not(.ec-cards),
-  .ec-admin table:not(.ec-cards) > tbody,
-  .ec-admin table:not(.ec-cards) > tbody > tr,
-  .ec-admin table:not(.ec-cards) > tbody > tr > td,
-  .ec-admin table:not(.ec-cards) > tbody > tr > th {
+  .ec-admin :has(> table > thead) { overflow-x: auto; }
+  /* Com 4 ou mais colunas, a lista tem a largura que tem no computador (as colunas e as linhas ficam iguais). */
+  .ec-admin table:has(> thead th:nth-child(4)) { min-width: 66.5rem; }
+  .ec-admin table:not(:has(> thead)),
+  .ec-admin table:not(:has(> thead)) > tbody,
+  .ec-admin table:not(:has(> thead)) > tbody > tr,
+  .ec-admin table:not(:has(> thead)) > tbody > tr > td,
+  .ec-admin table:not(:has(> thead)) > tbody > tr > th {
     display: block;
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
     box-sizing: border-box;
   }
-  .ec-admin table:not(.ec-cards) > thead { display: none; }
-  .ec-admin table:not(.ec-cards) > tbody > tr {
+  .ec-admin table:not(:has(> thead)) > tbody > tr {
     padding: 0.5rem 0.75rem;
     border-bottom: 1px solid #ccd0d4;
     text-align: left !important;
   }
-  .ec-admin table:not(.ec-cards) > tbody > tr > td,
-  .ec-admin table:not(.ec-cards) > tbody > tr > th {
+  .ec-admin table:not(:has(> thead)) > tbody > tr > td,
+  .ec-admin table:not(:has(> thead)) > tbody > tr > th {
     padding: 0.25rem 0 !important;
     border: 0 !important;
     text-align: left !important;
     overflow-wrap: anywhere;
   }
-  .ec-admin table:not(.ec-cards) > tbody > tr > td[data-label]:not([data-label=""])::before {
-    content: attr(data-label) ': ';
-    font-weight: 700;
-    color: #646970;
-  }
-  .ec-admin table:not(.ec-cards) td .flex { flex-wrap: wrap; }
+  .ec-admin table:not(:has(> thead)) td .flex { flex-wrap: wrap; }
   /* Nenhuma página do painel fica mais larga que o ecrã (aguenta 320px). */
   .ec-admin main { overflow-x: hidden; }
   .ec-admin main img, .ec-admin main video, .ec-admin main select { max-width: 100%; }

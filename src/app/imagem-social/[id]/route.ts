@@ -5,6 +5,7 @@ import { db, siteOrigin } from '@/lib/social';
 export const dynamic = 'force-dynamic';
 
 const SITE_ID = process.env.NEXT_PUBLIC_SITE_ID || 'entrecampos';
+const MAX_BYTES = 15 * 1024 * 1024;
 
 /** Servidores de onde se aceitam fotos: o próprio site, o domínio antigo e o armazenamento de ficheiros. */
 function allowedHosts() {
@@ -42,8 +43,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     if (!allowedHosts().has(url.hostname.toLowerCase())) return new Response('Não encontrada', { status: 404 });
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: 'manual' });
     if (!res.ok) return new Response('Imagem indisponível', { status: 502 });
+    if (!(res.headers.get('content-type') || '').startsWith('image/') || Number(res.headers.get('content-length') || 0) > MAX_BYTES) return new Response('Imagem indisponível', { status: 502 });
+    const bytes = Buffer.from(await res.arrayBuffer());
+    if (bytes.length > MAX_BYTES) return new Response('Imagem indisponível', { status: 502 });
 
-    const rotated = await sharp(Buffer.from(await res.arrayBuffer())).rotate().toBuffer({ resolveWithObject: true });
+    const rotated = await sharp(bytes).rotate().toBuffer({ resolveWithObject: true });
     let img = sharp(rotated.data);
     const { width, height } = rotated.info;
     const ratio = width / height;

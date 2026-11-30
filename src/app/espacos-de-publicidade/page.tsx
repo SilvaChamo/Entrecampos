@@ -18,7 +18,7 @@ export default async function PublicidadePage({ searchParams }: { searchParams: 
   );
   return (
     <InnerPage title="Espaços de publicidade" trail={[{ label: 'Espaços de publicidade' }]}>
-      <PageProtection />
+      <PageProtection message="Conteúdo protegido. Volte a esta janela para ver os espaços de publicidade." />
       <div className="mx-auto w-full max-w-[760px] shadow-sm">
         <AdSpacesPopup prices={prices} headerLink={link} view={site ? 'site' : 'newsletter'} />
       </div>

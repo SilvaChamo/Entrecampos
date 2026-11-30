@@ -13,6 +13,8 @@ interface Item {
   date: string;
   status: string;
   views?: number;
+  slug?: string;
+  editavel?: boolean;
 }
 
 /** Dashboard do colunista: só dados da própria conta (os artigos dele), nunca as notícias gerais do site. */
@@ -85,7 +87,7 @@ export default function ColunistaDashboardPage() {
                     <p className="mb-0.5 text-[13px] text-[#d63638]">
                       {new Date(n.date).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
                     </p>
-                    <Link href={`/admin/noticias/editar/${n.id}`} className="text-[13px] font-semibold text-[#50575e] hover:underline">
+                    <Link href={n.editavel ? `/admin/noticias/editar/${n.id}` : String(n.status).toLowerCase() === 'published' && n.slug ? `/noticias/${n.slug}` : '/admin/meus-artigos'} className="text-[13px] font-semibold text-[#50575e] hover:underline">
                       {n.title}
                     </Link>
                   </li>

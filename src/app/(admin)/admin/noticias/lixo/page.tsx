@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { adminCacheGet, adminCacheSet, cachedNewsWithStatus } from '@/lib/admin-cache';
+import { adminCacheGet, cachedNewsWithStatus } from '@/lib/admin-cache';
 import Link from 'next/link';
 import { ArrowLeft, RefreshCw, RotateCcw, Trash2, AlertTriangle } from 'lucide-react';
 import Spinner from '@/components/Common/Spinner';
@@ -26,10 +26,9 @@ export default function LixoPage() {
     if (adminCacheGet('news') === undefined) setLoading(true);
     // Lê no servidor: com a chave pública do navegador as notícias que não estão publicadas não aparecem.
     try {
-      const res = await fetch('/api/admin/news/list', { credentials: 'include' });
+      const res = await fetch('/api/admin/news/list?estado=trash', { credentials: 'include', cache: 'no-store' });
       const body = await res.json().catch(() => ({}));
-      if (res.ok) adminCacheSet('news', body.items || []);
-      if (res.ok) setNews(((body.items || []) as NewsItem[]).filter((n) => String(n.status || '').toLowerCase() === 'trash'));
+      if (res.ok) setNews((body.items || []) as NewsItem[]);
     } catch { /* mantém a lista */ }
     setLoading(false);
   };
@@ -49,13 +48,13 @@ export default function LixoPage() {
   // Confirmação na própria página: os diálogos nativos do navegador podem não aparecer e a acção ficava sem efeito.
   const [ask, setAsk] = useState<{ text: string; run: () => void } | null>(null);
 
-  const restore = (ids: string[]) => setAsk({ text: `Restaurar ${ids.length} notícia(s)?`, run: () => doRestore(ids) });
+  const restore = (ids: string[]) => setAsk({ text: `Restaurar ${ids.length} notícia(s)? Cada uma volta ao estado que tinha (sem esse registo, fica em rascunho).`, run: () => doRestore(ids) });
 
   const doRestore = async (ids: string[]) => {
     const res = await fetch('/api/admin/news/status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids, status: 'Published' }),
+      body: JSON.stringify({ ids, status: 'restore' }),
     });
     if (res.ok) {
       setNews(prev => prev.filter(n => !ids.includes(n.id)));
