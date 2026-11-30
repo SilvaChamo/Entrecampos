@@ -126,7 +126,7 @@ export default function PendingNewsPage() {
         </button>
       </div>
 
-      <div className="bg-white border border-[#ccd0d4] rounded-md overflow-hidden shadow-sm">
+      <div className="bg-white border border-[#ccd0d4] rounded-md overflow-x-auto shadow-sm">
         <table className="w-full border-collapse text-[13px]">
           <thead>
             <tr className="bg-white text-left font-bold border-b border-[#ccd0d4] text-[#2c3338]">
