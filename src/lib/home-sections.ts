@@ -177,7 +177,8 @@ export function normalizeHomeCategories(raw: unknown): HomeCategories {
 export type HeroSide = 'banner-esquerda' | 'cards-esquerda';
 export type HomeAd = { id: string; image: string; link: string };
 /** Estilo do destaque: banner e dois cards (de origem), ou banner e uma lista que desliza para cima. */
-export type HeroStyle = 'cards' | 'lista' | 'slide' | 'carrossel' | 'carrossel-conteudo';
+export type HeroStyle = 'cards' | 'lista' | 'slide' | 'carrossel' | 'carrossel-conteudo' | 'embla-deslizar' | 'embla-miniaturas' | 'embla-multiplo';
+export const HERO_STYLE_IDS = ['cards', 'lista', 'slide', 'carrossel', 'carrossel-conteudo', 'embla-deslizar', 'embla-miniaturas', 'embla-multiplo'] as const;
 /** `hidden`: secções desligadas (olho no painel): continuam na lista mas não aparecem no site. */
 /** `heroStyle` e `heroSide`: estilo e disposição de uma cópia do slide (cada slide tem os seus; o original usa os de `HomeOptions`). */
 /** `listScroll`: no layout em lista, mostra só 3 notícias e as outras ficam numa barra de rolagem (em vez de todas visíveis). */
@@ -237,14 +238,14 @@ export function normalizeHomeOptions(raw: unknown): HomeOptions {
     if (o.listCarousel === true) st.listCarousel = true;
     if (int(o.visible, 6)) st.visible = int(o.visible, 6);
     if (baseId(id) === 'destaque' && id !== 'destaque') {
-      if (['cards', 'lista', 'slide', 'carrossel', 'carrossel-conteudo'].includes(o.heroStyle as string)) st.heroStyle = o.heroStyle as HeroStyle;
+      if ((HERO_STYLE_IDS as readonly string[]).includes(o.heroStyle as string)) st.heroStyle = o.heroStyle as HeroStyle;
       if (o.heroSide === 'banner-esquerda' || o.heroSide === 'cards-esquerda') st.heroSide = o.heroSide;
     }
     if (typeof o.layout === 'string' && layoutsOf(id).includes(o.layout as SectionLayout)) st.layout = o.layout as SectionLayout;
     if (Object.keys(st).length) sections[id] = st;
   }
   // Forma antiga (antes do destaque se dividir): a lista só aparecia com o estilo «lista», e então os cards ficavam de fora.
-  let heroStyle: HeroStyle = r.heroStyle === 'slide' ? 'slide' : r.heroStyle === 'carrossel' ? 'carrossel' : r.heroStyle === 'carrossel-conteudo' ? 'carrossel-conteudo' : 'cards';
+  let heroStyle: HeroStyle = r.heroStyle !== 'lista' && (HERO_STYLE_IDS as readonly string[]).includes(r.heroStyle as string) ? (r.heroStyle as HeroStyle) : 'cards';
   if (r.v !== 2) {
     const wasList = r.heroStyle === 'lista';
     hidden = [...hidden, ...(wasList ? ['destaque-card1', 'destaque-card2'] : ['destaque-lista'])].filter((id, i, all) => all.indexOf(id) === i);

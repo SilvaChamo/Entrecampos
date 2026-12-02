@@ -24,6 +24,7 @@ import VerticalLoop from '@/components/Expnews/VerticalLoop';
 import HomeAd from '@/components/Expnews/HomeAd';
 import HeroList from '@/components/Expnews/HeroList';
 import HeroCarousel from '@/components/Expnews/HeroCarousel';
+import EmblaSlides from '@/components/Expnews/EmblaSlides';
 import { FEATURED_SLIDES, categoryLabel, getFeatured, getHomePosts, type Post } from '@/lib/news-data';
 
 export const metadata = {
@@ -307,7 +308,7 @@ export default async function HomePrincipal() {
   };
   const listNode = (id: string, className: string) => <HeroList posts={heroList(catAt(id, 'herolista'))} label={categoryLabel(catAt(id, 'herolista'))} className={className} />;
   const slideNode = (id: string, className: string) =>
-    isCarousel(id) ? <HeroCarousel posts={slidesOf(id)} fullWidth={heroStyleOf(options, id) === 'carrossel'} /> : <ExpSlider posts={slidesOf(id)} className={className} />;
+    heroStyleOf(options, id).startsWith('embla-') ? <EmblaSlides posts={slidesOf(id)} variant={heroStyleOf(options, id).replace('embla-', '') as 'deslizar' | 'miniaturas' | 'multiplo'} /> : isCarousel(id) ? <HeroCarousel posts={slidesOf(id)} fullWidth={heroStyleOf(options, id) === 'carrossel'} /> : <ExpSlider posts={slidesOf(id)} className={className} />;
   const factories: Record<string, (id: string, zone?: HomeZone) => React.ReactNode> = {
     destaque: (id) => slideNode(id, 'h-[360px] md:h-[462px]'),
     'destaque-card1': (id) => <SideSlides items={[cardItem(id)]} className="h-[225px]" />,
