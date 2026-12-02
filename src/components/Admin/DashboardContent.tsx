@@ -42,7 +42,7 @@ interface ActivityItem {
 
 export default function DashboardContent({ forcedRole }: { forcedRole?: UserRole }) {
   const { user } = useAuth();
-  const [stats, setStats] = useState<Stats>({ news: 0, media: 0, videos: 0, pending: 0, reviewed: 0 });
+  const [stats, setStats] = useState<Stats>({ news: 0, media: 0, videos: 0, pending: 0, reviewed: 0, online: 0 });
   const [recentActivities, setRecentActivities] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -124,14 +124,14 @@ export default function DashboardContent({ forcedRole }: { forcedRole?: UserRole
 
           <hr className="border-[#f0f0f1] mb-4" />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[repeat(4,minmax(min-content,1fr))] gap-4 lg:max-xl:gap-x-2">
             <div>
               <h3 className="text-[13px] font-bold mb-3 text-[#0b5c2e] md:text-[14px]">
                 {role === 'editor' ? 'Revisão' : role === 'contribuidor' ? 'Produção' : 'Introdução'}
               </h3>
               <Link 
                 href={role === 'editor' ? "/admin/noticias/pendentes" : "/admin/noticias/nova"} 
-                className="inline-block px-4 py-2 bg-[#00a651] text-white rounded-md text-[13px] hover:bg-[#008f45] transition-all shadow-sm whitespace-nowrap max-md:py-3"
+                className="inline-block px-4 py-2 bg-[#00a651] text-white rounded-md text-[13px] hover:bg-[#008f45] transition-all shadow-sm whitespace-nowrap max-md:py-3 lg:max-xl:px-2"
               >
                 {role === 'editor' ? 'Revisar notícias pendentes' : 'Escreva o seu primeiro artigo'}
               </Link>
@@ -236,56 +236,56 @@ export default function DashboardContent({ forcedRole }: { forcedRole?: UserRole
           <div className="flex flex-col h-full gap-3 md:gap-4">
             <div className="grid grid-cols-2 gap-3 md:gap-4 flex-1">
               <Link href={role === 'editor' ? "/admin/noticias/pendentes" : "/admin/noticias"} className="group h-full">
-                <div className="bg-white border border-[#ccd0d4] p-4 rounded-md shadow-sm hover:border-[#00a651] transition-all h-full flex flex-col items-center justify-center text-center">
+                <div className="bg-white border border-[#ccd0d4] p-4 max-sm:px-1 lg:max-xl:px-1 rounded-md shadow-sm hover:border-[#00a651] transition-all h-full flex flex-col items-center justify-center text-center">
                   <div className="w-11 h-11 bg-green-50 text-[#008f45] rounded-full flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
                     {role === 'editor' ? <Clock className="w-5 h-5" /> : <Newspaper className="w-5 h-5" />}
                   </div>
                   <span className="text-[18px] font-bold text-[#1d2327] mb-0.5 md:text-[20px]">
                     {role === 'editor' ? stats.pending : stats.news}
                   </span>
-                  <span className="text-[11px] text-[#50575e] font-medium uppercase tracking-wider md:text-[12px]">
+                  <span className="text-[11px] text-[#50575e] font-medium uppercase tracking-wider md:text-[12px] whitespace-nowrap max-sm:text-[9px] max-sm:tracking-normal lg:max-xl:text-[11px] lg:max-xl:tracking-normal">
                     {role === 'editor' ? 'Pendentes' : 'Ver Notícias'}
                   </span>
                 </div>
               </Link>
 
               <Link href={role === 'editor' ? "/admin/noticias/revistas" : role === 'admin' ? "/admin/noticias/pendentes" : "/admin/noticias/nova"} className="group h-full">
-                <div className="bg-white border border-[#ccd0d4] p-4 rounded-md shadow-sm hover:border-[#00a651] transition-all h-full flex flex-col items-center justify-center text-center">
+                <div className="bg-white border border-[#ccd0d4] p-4 max-sm:px-1 lg:max-xl:px-1 rounded-md shadow-sm hover:border-[#00a651] transition-all h-full flex flex-col items-center justify-center text-center">
                   <div className="w-11 h-11 bg-green-50 text-green-600 rounded-full flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
                     {role === 'editor' ? <CheckSquare className="w-5 h-5" /> : role === 'admin' ? <Clock className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
                   </div>
                   <span className="text-[18px] font-bold text-[#1d2327] mb-0.5 md:text-[20px]">
                     {role === 'editor' ? stats.reviewed : role === 'admin' ? stats.pending : '+'}
                   </span>
-                  <span className="text-[11px] text-[#50575e] font-medium uppercase tracking-wider md:text-[12px]">
+                  <span className="text-[11px] text-[#50575e] font-medium uppercase tracking-wider md:text-[12px] whitespace-nowrap max-sm:text-[9px] max-sm:tracking-normal lg:max-xl:text-[11px] lg:max-xl:tracking-normal">
                     {role === 'editor' ? 'Revistas' : role === 'admin' ? 'Pendentes' : 'Nova Notícia'}
                   </span>
                 </div>
               </Link>
 
               <Link href={role === 'admin' ? "/admin/utilizadores" : "/admin/media"} className="group h-full">
-                <div className="bg-white border border-[#ccd0d4] p-4 rounded-md shadow-sm hover:border-[#00a651] transition-all h-full flex flex-col items-center justify-center text-center">
+                <div className="bg-white border border-[#ccd0d4] p-4 max-sm:px-1 lg:max-xl:px-1 rounded-md shadow-sm hover:border-[#00a651] transition-all h-full flex flex-col items-center justify-center text-center">
                   <div className="w-11 h-11 bg-purple-50 text-purple-600 rounded-full flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
                     {role === 'admin' ? <Users className="w-5 h-5" /> : <ImageIcon className="w-5 h-5" />}
                   </div>
                   <span className="text-[18px] font-bold text-[#1d2327] mb-0.5 md:text-[20px]">
                     {role === 'contribuidor' ? stats.contributions : role === 'admin' ? stats.online : stats.media}
                   </span>
-                  <span className="text-[11px] text-[#50575e] font-medium uppercase tracking-wider md:text-[12px]">
+                  <span className="text-[11px] text-[#50575e] font-medium uppercase tracking-wider md:text-[12px] whitespace-nowrap max-sm:text-[9px] max-sm:tracking-normal lg:max-xl:text-[11px] lg:max-xl:tracking-normal">
                     {role === 'contribuidor' ? 'Contribuições' : role === 'admin' ? 'Utilizadores logados' : 'Galeria'}
                   </span>
                 </div>
               </Link>
 
               <Link href={role === 'guest' ? "/admin/planos" : "/admin/media"} className="group h-full">
-                <div className="bg-white border border-[#ccd0d4] p-4 rounded-md shadow-sm hover:border-[#00a651] transition-all h-full flex flex-col items-center justify-center text-center">
+                <div className="bg-white border border-[#ccd0d4] p-4 max-sm:px-1 lg:max-xl:px-1 rounded-md shadow-sm hover:border-[#00a651] transition-all h-full flex flex-col items-center justify-center text-center">
                   <div className="w-11 h-11 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
                     {role === 'guest' ? <CreditCard className="w-5 h-5" /> : <Video className="w-5 h-5" />}
                   </div>
                   <span className="text-[18px] font-bold text-[#1d2327] mb-0.5 md:text-[20px]">
                     {role === 'guest' ? '$' : stats.videos}
                   </span>
-                  <span className="text-[11px] text-[#50575e] font-medium uppercase tracking-wider md:text-[12px]">
+                  <span className="text-[11px] text-[#50575e] font-medium uppercase tracking-wider md:text-[12px] whitespace-nowrap max-sm:text-[9px] max-sm:tracking-normal lg:max-xl:text-[11px] lg:max-xl:tracking-normal">
                     {role === 'guest' ? 'Planos' : 'Add Video'}
                   </span>
                 </div>
