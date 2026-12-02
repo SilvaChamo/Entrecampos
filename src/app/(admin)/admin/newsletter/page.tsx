@@ -22,9 +22,6 @@ const fmtDay = (iso: string) => {
   return `${w.charAt(0).toUpperCase()}${w.slice(1)}, ${fmt(iso)}`;
 };
 const btn = 'flex h-9 items-center gap-2 px-4 rounded-md whitespace-nowrap text-[13px]';
-const field = 'h-9 px-3 border border-[#ccd0d4] rounded-md bg-white text-[13px]';
-const btnLow = btn;
-const fieldLow = field;
 
 export default function NewsletterPage() {
   const [data, setData] = useState<Summary | null>(() => adminCacheGet<Summary>('newsletter') ?? null);
@@ -240,8 +237,8 @@ export default function NewsletterPage() {
           })() : (
             <>
           {/* Separadores */}
-          <div className="flex flex-wrap items-end justify-between gap-2">
-          <AdminSelect value={tab} onChange={(e) => setTab(e.target.value as 'news' | 'agenda' | 'sent' | 'ads' | 'subscribers')} className="h-11 w-full border border-[#ccd0d4] bg-white px-3 text-[13px] text-[#1d2327] focus:border-[#00a651] focus:outline-none md:hidden">
+          <div className="flex items-end justify-between gap-2">
+          <AdminSelect value={tab} onChange={(e) => setTab(e.target.value as 'news' | 'agenda' | 'sent' | 'ads' | 'subscribers')} className="h-11 min-w-0 flex-1 border border-[#ccd0d4] bg-white px-3 text-[13px] text-[#1d2327] focus:border-[#00a651] focus:outline-none md:hidden">
             {tabList.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </AdminSelect>
           <div role="tablist" className="hidden gap-1 md:flex">
@@ -257,11 +254,6 @@ export default function NewsletterPage() {
               </button>
             ))}
           </div>
-          {tab === 'subscribers' && (
-            <button onClick={() => setAddOpen((v) => !v)} aria-expanded={addOpen} className={`${btn} mb-1 bg-[#00a651] text-white`}>
-              {addOpen ? <X className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />} {addOpen ? 'Fechar' : 'Adicionar contactos'}
-            </button>
-          )}
           </div>
 
           <div className="rounded-b-lg rounded-tr-lg border border-[#ccd0d4] bg-white p-4">
@@ -367,18 +359,22 @@ export default function NewsletterPage() {
 
           {/* Subscritores */}
           <div className="mb-6">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pesquisar e-mail..." className={`${fieldLow} w-full sm:w-80`} />
-              <div className="flex flex-wrap items-center gap-2">
+            {/* Pesquisa, exportações e, no fim, o botão de adicionar, numa só linha, com a mesma altura (ec-media-ctl) e letra menor no telemóvel */}
+            <div className="ec-media-ctl mb-3 flex items-center gap-1 sm:gap-2">
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Pesquisar..." aria-label="Pesquisar e-mail" className="h-9 min-w-0 flex-1 rounded-md border border-[#ccd0d4] bg-white px-2 text-[11px] sm:px-3 sm:text-[13px] md:max-w-80" />
+              <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
                 {[
-                  ['csv', 'CSV (Excel)'],
-                  ['txt', 'TXT'],
-                  ['json', 'JSON'],
-                ].map(([format, label]) => (
-                  <a key={format} href={`/api/admin/newsletter/export?format=${format}`} className={`${btnLow} border border-[#ccd0d4] bg-white hover:text-[#00a651]`}>
-                    <Download className="h-4 w-4" /> {label}
+                  ['csv', 'CSV', '(Excel)'],
+                  ['txt', 'TXT', ''],
+                  ['json', 'JSON', ''],
+                ].map(([format, label, extra]) => (
+                  <a key={format} href={`/api/admin/newsletter/export?format=${format}`} className="flex h-9 items-center gap-1 whitespace-nowrap rounded-md border border-[#ccd0d4] bg-white px-1.5 text-[11px] hover:text-[#00a651] sm:gap-2 sm:px-3 sm:text-[12px] lg:px-4 lg:text-[13px]">
+                    <Download className="h-4 w-4 max-sm:hidden" /> {label}{extra && <span className="max-lg:hidden">{extra}</span>}
                   </a>
                 ))}
+                <button onClick={() => setAddOpen((v) => !v)} aria-expanded={addOpen} aria-label={addOpen ? 'Fechar' : 'Adicionar contactos'} title={addOpen ? 'Fechar' : 'Adicionar contactos'} className={`${btn} shrink-0 justify-center bg-[#00a651] text-white max-md:w-9 max-md:px-0`}>
+                  {addOpen ? <X className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />} <span className="max-md:hidden">{addOpen ? 'Fechar' : 'Adicionar contactos'}</span>
+                </button>
               </div>
             </div>
             <div className="overflow-hidden rounded-lg border border-[#ccd0d4] bg-white">

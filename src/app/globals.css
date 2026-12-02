@@ -426,6 +426,14 @@ body {
   }
 }
 
+/* Barras de pesquisa e botões do painel (telemóvel): mesma altura, mais baixa que a regra geral dos formulários. */
+@media (max-width: 767px) {
+  .ec-admin .ec-media-ctl select,
+  .ec-admin .ec-media-ctl input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .ec-admin .ec-media-ctl button,
+  .ec-admin .ec-media-ctl label { height: 2.25rem; min-height: 2.25rem; }
+}
+
 /* Painel de administração: cantos rectos em botões, cards, campos e caixas.
    Ficam redondos só os elementos "rounded-full" que não são botões (avatares, pontos, interruptores). */
 .ec-admin [class*="rounded"]:not([class*="rounded-full"]),
