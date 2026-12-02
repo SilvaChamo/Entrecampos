@@ -381,9 +381,9 @@ export default function NewsletterPage() {
               <table className="w-full border-collapse text-[13px]">
                 <thead>
                   <tr className="border-b border-[#ccd0d4] bg-[#f6f7f7] text-left font-bold">
-                    <th className="p-4">E-mail</th>
-                    <th className="p-4">Subscrito em</th>
-                    <th className="p-4 text-right">Acções</th>
+                    <th className="px-4 py-2">E-mail</th>
+                    <th className="px-4 py-2">Subscrito em</th>
+                    <th className="px-4 py-2 text-right">Acções</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -394,9 +394,9 @@ export default function NewsletterPage() {
                   ) : (
                     visible.map((s, idx) => (
                       <tr key={s.id} className={`group border-b border-[#f0f0f1] ${idx % 2 === 0 ? 'bg-white' : 'bg-[#f9f9f9]'}`}>
-                        <td className="px-4 py-1.5 text-[#1d2327] group-hover:text-[#00a651]">{s.email}</td>
-                        <td className="px-4 py-1.5 text-[#50575e] group-hover:text-[#00a651]">{fmt(s.created_at)}</td>
-                        <td className="px-4 py-1.5 text-right">
+                        <td className="px-4 py-0 text-[#1d2327] group-hover:text-[#00a651]">{s.email}</td>
+                        <td className="px-4 py-0 text-[#50575e] group-hover:text-[#00a651]">{fmt(s.created_at)}</td>
+                        <td className="px-4 py-0 text-right">
                           {confirmDelete === s.id ? (
                             <span className="inline-flex items-center gap-2 text-[12px]">
                               Remover?
@@ -415,7 +415,7 @@ export default function NewsletterPage() {
                 </tbody>
               </table>
             </div>
-            <Paginacao page={current} pages={pages} total={filtered.length} unit="subscritores" onPage={setPage} />
+            <Paginacao page={current} pages={pages} onPage={setPage} />
           </div>
 
             </>
