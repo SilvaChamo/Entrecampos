@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { getAllPosts, type Post } from '@/lib/news-data';
+import { lerLinha } from '@/lib/assinaturas';
+import { EXTRAS_SLUG, horaNaFila, type NewsExtras } from '@/lib/news-extras';
 import { mailConfigured, openMailer } from '@/lib/mailer';
 import { AD_SLOTS, BRAND, EMAIL_WIDTH, LEAD_IMAGE_HEIGHT, GREEN, RED, categoryColor, categoryIcon, darken, longDate } from '@/lib/newsletter-brand';
 import { getCategoryColors } from '@/lib/category-colors';
@@ -99,8 +101,10 @@ export async function getQueue(state?: NewsletterState): Promise<Post[]> {
   // As notícias escolhidas para um envio agendado que ainda não saiu também ficam de fora: vão só na hora marcada, nunca nas 20h.
   // Um «a enviar» com mais de 2 h ficou preso (o servidor caiu a meio): deixa de reservar, para as notícias não se perderem.
   (await loadSchedules()).filter((s) => s.status === 'pending' || (s.status === 'sending' && Date.now() - new Date(s.at).getTime() < 2 * 3600_000)).forEach((s) => s.slugs.forEach((slug) => already.add(slug)));
+  // Pendentes aprovadas depois de escritas contam pela hora em que foram para o ar (sem a leitura, segue a data).
+  const publicadas = (await lerLinha<NewsExtras>(EXTRAS_SLUG).catch(() => null))?.publicadaEm ?? {};
   return posts
-    .filter((p) => !already.has(p.slug) && new Date(p.date).getTime() > since && new Date(p.date).getTime() <= Date.now())
+    .filter((p) => !already.has(p.slug) && horaNaFila(p.date, publicadas[p.slug]) > since && new Date(p.date).getTime() <= Date.now())
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, MAX_NEWS);
 }

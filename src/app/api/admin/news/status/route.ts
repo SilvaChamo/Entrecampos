@@ -8,7 +8,7 @@ import { shareToEnabled } from '@/lib/social';
 import { shareEverywhere } from '@/lib/noticias-email';
 import { restoredStatus, storedStatus } from '@/lib/news-status';
 import { alterarLinha, lerLinha } from '@/lib/assinaturas';
-import { EXTRAS_SLUG, lembrarEstados, type NewsExtras } from '@/lib/news-extras';
+import { EXTRAS_SLUG, lembrarEstados, lembrarPublicacao, type NewsExtras } from '@/lib/news-extras';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 // Supports both new format (sb_secret_...) and legacy JWT
@@ -85,6 +85,12 @@ export async function POST(req: NextRequest) {
     }
     if (key === 'restore') {
       await alterarLinha<NewsExtras>(EXTRAS_SLUG, (c) => lembrarEstados(c, targetIds.map((i): [string, null] => [i, null]))).catch(() => {});
+    }
+
+    // O que estava por publicar entra agora na fila da newsletter, mesmo escrito há dias.
+    if (key === 'published') {
+      const porPublicar = rows.filter((r) => ['pending', 'draft'].includes(String(r.status).toLowerCase())).map((r) => String(r.slug));
+      if (porPublicar.length) await alterarLinha<NewsExtras>(EXTRAS_SLUG, (c) => lembrarPublicacao(c, porPublicar, new Date().toISOString())).catch((e) => console.error('[newsletter] hora de publicação:', e));
     }
 
     // Publicar: limpeza dirigida. Restaurar ou retirar do site (rascunho, lixo, arquivo, pendente): limpeza geral, porque outras páginas podem ter o link.

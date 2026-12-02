@@ -13,7 +13,7 @@ import { displayNameOf } from '@/lib/display-name';
 import { attachToNextSchedule } from '@/lib/newsletter';
 import { newsStatus } from '@/lib/news-status';
 import { alterarLinha } from '@/lib/assinaturas';
-import { applyRecorte, recorteValido, EXTRAS_SLUG, type NewsExtras, type Recorte } from '@/lib/news-extras';
+import { applyRecorte, lembrarPublicacao, recorteValido, EXTRAS_SLUG, type NewsExtras, type Recorte } from '@/lib/news-extras';
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -99,6 +99,12 @@ async function saveRecorte(id: unknown, recorte: Recorte | null | undefined): Pr
 }
 
 const isPublished = (status: unknown) => String(status ?? '').toLowerCase() === 'published';
+
+/** Hora em que a notícia foi para o ar, para entrar na newsletter mesmo escrita antes. Uma falha aqui não impede a publicação. */
+async function marcarPublicada(slug: unknown) {
+  if (!slug) return;
+  await alterarLinha<NewsExtras>(EXTRAS_SLUG, (c) => lembrarPublicacao(c, [String(slug)], new Date().toISOString())).catch((e) => console.error('[newsletter] hora de publicação:', e));
+}
 
 /** "Sugestão de leitura": só quem publica a activa; falhar aqui não impede de gravar a notícia. */
 async function applySuggestion(flag: unknown, canPublish: boolean, slug: unknown) {
@@ -225,6 +231,7 @@ export async function POST(request: Request) {
       const now = isPublished(state.status ?? before?.status ?? 'published');
       // Acabou de ser publicada (era rascunho, pendente…): entra no próximo envio agendado da newsletter.
       if (!was && now) await attachToNextSchedule(updateData[0]?.slug);
+      if (state.status === 'published' && ['pending', 'draft'].includes(String(before?.status).toLowerCase())) await marcarPublicada(updateData[0]?.slug);
       // Saiu do site: limpeza geral, porque outras páginas podem ter o link.
       if (was && !now) refreshSite();
       else refreshPublicPages(before ?? {}, updateData[0] ?? {});
@@ -257,6 +264,7 @@ export async function POST(request: Request) {
       await applySuggestion(data.suggest, canPublish, insertData?.[0]?.slug);
       // Notícia nova já publicada: entra no próximo envio agendado da newsletter.
       if (isPublished(insertData?.[0]?.status ?? state.status)) await attachToNextSchedule(insertData?.[0]?.slug);
+      if (state.status === 'published') await marcarPublicada(insertData?.[0]?.slug);
       refreshPublicPages(insertData?.[0] ?? {});
       return NextResponse.json({ success: true, data: insertData, warning: warning || cropWarning });
     }
