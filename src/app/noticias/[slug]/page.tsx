@@ -72,7 +72,7 @@ export default async function PaginaDeLeitura({ params }: { params: Promise<{ sl
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={post.image} alt={post.imageCaption || post.title} className="h-[260px] w-full object-cover sm:h-[405px]" />
               </div>
-              {post.imageCaption && <figcaption className="absolute inset-x-0 bottom-[6px] bg-black/40 px-5 py-2 text-center text-[12px] italic text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.8)] sm:px-7">{post.imageCaption}</figcaption>}
+              {post.imageCaption && <figcaption className="absolute inset-x-0 bottom-[6px] bg-black/55 backdrop-blur-[4px] px-5 py-2 text-center text-[12px] italic text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.8)] sm:px-7">{post.imageCaption}</figcaption>}
             </figure>
           )}
           <div className="px-5 pb-8 pt-6 sm:px-7">
