@@ -213,6 +213,7 @@ export default function ExpShell({
               <nav aria-label="Links de apoio" className="flex flex-wrap items-center gap-x-5 gap-y-1 font-bold uppercase tracking-wider">
                 <Link href="/pagina/contactos" className="hover:text-white">Contactos</Link>
                 <Link href="/pagina/inicio" className="hover:text-white">Sobre nós</Link>
+                <Link href="/pagina/privacidade" className="hover:text-white">Privacidade</Link>
                 <Link href="/login" className="hover:text-white">Entrar</Link>
                 <Link href="/register" className="hover:text-white">Registar</Link>
                 <ShareLink path="/" title="EntreCAMPOS" className="bg-white/10 px-3 py-1 text-gray-300" />
