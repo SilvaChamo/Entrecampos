@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { clientIp, serverDb } from '@/lib/antispam';
 import { tooManyAttempts } from '@/lib/rate-limit';
 import { isSiteAccount } from '@/lib/site-accounts';

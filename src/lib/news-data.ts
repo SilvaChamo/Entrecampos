@@ -1,3 +1,4 @@
+import { ESQUEMA } from '@/lib/base-dados';
 import fs from 'fs';
 import path from 'path';
 import { cache } from 'react';
@@ -283,7 +284,7 @@ async function querySupabase(table: string, filter: string, select = '*', limit 
   if (!SUPABASE_URL || !SUPABASE_KEY) return null;
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=${select}&${filter}&order=date.desc&limit=${limit}`, {
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Accept-Profile': ESQUEMA },
       signal: AbortSignal.timeout(15000),
       next: { revalidate: 604800, tags: ['news'] },
     });

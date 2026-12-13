@@ -1,6 +1,6 @@
 import { gravatarUrl } from '@/lib/gravatar';
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient, type User } from '@supabase/supabase-js';
+import { createClient, type User } from '@/lib/base-dados';
 import { requireAuth } from '@/lib/api-guard';
 import { siteAccess } from '@/lib/site-accounts';
 

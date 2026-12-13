@@ -1,5 +1,5 @@
 import 'server-only';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import sanitizeHtml from 'sanitize-html';
 import { fetchNewsMails, mailConfigured, type NewsMail } from '@/lib/redaccao-mail';
 import { parseNewsDocx, plainText, type ParsedNews } from '@/lib/noticias-docx';

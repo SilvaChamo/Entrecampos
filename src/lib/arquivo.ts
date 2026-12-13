@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 
 /**
  * Arquivo de fotos do jornal: pastas criadas pela redacção (`arquivo/<pasta>/<foto>`), à parte da galeria geral.

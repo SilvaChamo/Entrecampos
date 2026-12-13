@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { requireAuth } from '@/lib/api-guard';
 import { isForeignPath, isLocalHost } from '@/lib/site-hits';
 

@@ -1,5 +1,5 @@
 import { revalidateTag, unstable_cache } from 'next/cache';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { defaultInnerLayout, normalizeInnerLayout, type InnerLayout } from '@/lib/inner-layout';
 
 /**

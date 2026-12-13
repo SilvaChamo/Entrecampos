@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { getAllPosts, type Post } from '@/lib/news-data';
 import { lerLinha } from '@/lib/assinaturas';
 import { EXTRAS_SLUG, horaNaFila, type NewsExtras } from '@/lib/news-extras';

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { refreshNews, refreshSite, type NewsRef } from '@/lib/refresh-site';
 import { setSuggestion } from '@/lib/suggestions';
 import { cookies } from 'next/headers';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { SESSION_COOKIE, verifySession } from '@/lib/local-session';
 import { canEditNews, canSignNews, hasPermission } from '@/lib/permissions';
 import { checkNewsText } from '@/lib/news-limits';

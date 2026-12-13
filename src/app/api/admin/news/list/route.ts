@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { requireAuth } from '@/lib/api-guard';
 import { canEditNews, hasPermission } from '@/lib/permissions';
 import { getAllPosts, matchesSearch, notNewsSlugs, searchText } from '@/lib/news-data';

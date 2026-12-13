@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 
 /**
  * Leituras das notícias que seguem na newsletter. Cada ligação do e-mail passa pelo servidor (/api/newsletter/ler), que

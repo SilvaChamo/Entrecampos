@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { requireAuth, isUuid } from '@/lib/api-guard';
 import { mailAddress, mailConfigured } from '@/lib/redaccao-mail';
 import { loadEmailLog, loadEmailSettings, processMailbox, publishDue, saveEmailSettings } from '@/lib/noticias-email';

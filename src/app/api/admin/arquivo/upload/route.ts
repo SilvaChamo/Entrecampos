@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { requireAuth } from '@/lib/api-guard';
 import { ARQUIVO_ROOT, BUCKET, folderExists } from '@/lib/arquivo';
 

@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { classify, FOLDERS, type FolderId } from '@/lib/partilhado-tipos';
 import { antivirusConfigured, scanBuffer } from '@/lib/antivirus';
 import { downloadMailFile, listMailFiles, mailConfigured, optimizeImage } from '@/lib/redaccao-mail';

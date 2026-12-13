@@ -1,5 +1,5 @@
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { isHexColor } from '@/lib/category-palette';
 
 const supabaseAdmin = createClient(

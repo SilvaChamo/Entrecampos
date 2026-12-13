@@ -1,5 +1,5 @@
 import { revalidateTag, unstable_cache } from 'next/cache';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 
 /**
  * Notícias activadas para a secção "Sugestões de leitura" (fim da home). A lista de endereços (slugs) fica num ficheiro

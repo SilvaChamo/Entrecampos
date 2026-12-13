@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { requireAuth } from '@/lib/api-guard';
 import { effectiveRole, getSiteUser, onlyThisSite, siteAccess, SITE_KEY } from '@/lib/site-accounts';
 import { refreshColumnists } from '@/lib/refresh-site';

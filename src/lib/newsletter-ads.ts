@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { AD_SLOTS } from '@/lib/newsletter-brand';
 
 /**

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { sendMail, mailConfigured } from '@/lib/mailer';
 import { FEEDS, MAX_AGE_HOURS, fetchArticleContent, fetchFeed, guessCategory, isRelevantNews } from '@/lib/news-fetch';
 import { slugify } from '@/lib/news-data';

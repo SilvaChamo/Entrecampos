@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import type { NextRequest } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { tooManyAttempts } from '@/lib/rate-limit';
 
 /** Nomes dos campos que o componente AntiSpamFields junta a cada formulário. */

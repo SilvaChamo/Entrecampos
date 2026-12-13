@@ -52,7 +52,7 @@ export async function getSiteUser(db: SupabaseClient, id: string): Promise<User 
  */
 export async function findUserByEmail(db: SupabaseClient, email: string): Promise<User | null> {
   const wanted = email.trim().toLowerCase();
-  const { data: id, error: rpcError } = await db.rpc('user_id_by_email', { p_email: wanted });
+  const { data: id, error: rpcError } = await db.schema('public').rpc('user_id_by_email', { p_email: wanted });
   if (!rpcError) {
     if (!id) return null;
     const { data } = await db.auth.admin.getUserById(String(id));

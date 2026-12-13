@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { tooManyAttempts } from '@/lib/rate-limit';
 import { isForeignPath, isLocalHost } from '@/lib/site-hits';
 

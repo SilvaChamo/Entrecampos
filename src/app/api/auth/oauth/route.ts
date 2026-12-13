@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { cookieOptions, SESSION_COOKIE, signSession } from '@/lib/local-session';
 import { mapRole } from '@/lib/auth';
 import { clientIp, serverDb } from '@/lib/antispam';

@@ -1,6 +1,6 @@
 import 'server-only';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { changeSettings, isMetricoolNetwork, metricoolConnected, metricoolPublish, networkOn, type MetricoolKeys, type MetricoolNetwork, type SettingsRow } from '@/lib/metricool';
 
 /**

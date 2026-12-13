@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
-import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient, type User } from '@/lib/base-dados';
 import { SESSION_COOKIE, verifySession, type LocalSessionPayload } from '@/lib/local-session';
 import { SITE_KEY } from '@/lib/site-accounts';
 import { PLANOS_BASE, subscricaoActiva, type Pedido, type PlanosConfig, type Subscricao } from '@/lib/assinaturas-types';

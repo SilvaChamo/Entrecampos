@@ -1,5 +1,5 @@
 import { unstable_cache } from 'next/cache';
-import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@/lib/base-dados';
 import { siteAccess } from '@/lib/site-accounts';
 import { displayNameOf } from '@/lib/display-name';
 import { gravatarUrl } from '@/lib/gravatar';
