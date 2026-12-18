@@ -1,0 +1,51 @@
+/* A home institucional usa a fonte da Água Murizane: Figtree no texto e Baloo 2 nos títulos; o globals.css força Verdana em todos os elementos. */
+.root,
+.root * {
+  font-family: var(--font-inst), Verdana, sans-serif !important;
+}
+
+.root :global(.serif),
+.root :global(.serif) * {
+  font-family: var(--font-inst-serif), Verdana, sans-serif !important;
+}
+
+.root {
+  background: #fff;
+  color: #111;
+}
+
+/* Campos: 44 px de altura e cantos arredondados, como na Água Murizane. */
+.campo {
+  height: 44px;
+  width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0 0.75rem;
+  font-size: 15px;
+  color: #1f2937;
+  outline: none;
+}
+.campo:focus {
+  border-color: rgb(var(--i-verde));
+}
+
+/* Regra rigorosa dos selectores: seta própria a 10 px da margem direita e texto com 40 px de folga à direita, para a seta não encostar à linha do campo. */
+select.campo {
+  appearance: none;
+  padding-right: 2.5rem;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23007a4c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 16px;
+}
+
+/* Newsletter (componente partilhado, sem mexer nele): campo e botão em pílula, com a mesma altura de 44 px. */
+.news input[type='email'] {
+  height: 44px;
+  border-radius: 9999px 0 0 9999px;
+  padding-left: 1.25rem;
+  font-size: 15px;
+}
+.news button[type='submit'] {
+  height: 44px;
+  border-radius: 0 9999px 9999px 0;
+  padding: 0 1.25rem 0 1rem;
+}

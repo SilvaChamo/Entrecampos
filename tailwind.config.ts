@@ -14,6 +14,8 @@ const config: Config = {
         'entrecampos-brown': '#795548',
         'entrecampos-bg': '#FAFAFA',
         'entrecampos-text': '#212121',
+        // Paleta da página institucional (variáveis definidas na própria página, a partir das cores do painel)
+        inst: Object.fromEntries(['verde', 'claro', 'vermelho', 'escuro', 'titulo', 'hover', 'suave', 'suave2'].map((n) => [n, `rgb(var(--i-${n}) / <alpha-value>)`])),
       },
     },
   },

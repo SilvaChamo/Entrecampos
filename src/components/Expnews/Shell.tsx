@@ -61,9 +61,12 @@ const INTERNAL_LINKS: [string, string][] = [
 export default function ExpShell({
   children,
   backdrop,
+  bare,
 }: {
   children: React.ReactNode;
   backdrop?: string;
+  /** Homes com página própria (Home wp, World Vision): fica só a barra lateral. */
+  bare?: boolean;
 }) {
   const sidebar = (
     <>
@@ -92,6 +95,17 @@ export default function ExpShell({
       </div>
     </>
   );
+
+  if (bare) {
+    return (
+      <div className={`${saira.variable} min-h-screen`}>
+        {/* A letra Saira fica só na barra lateral; a página mantém a sua. */}
+        <ExpFrame sidebar={<div className={`${styles.root} contents`}>{sidebar}</div>}>
+          {children}
+        </ExpFrame>
+      </div>
+    );
+  }
 
   return (
     <div className={`${saira.variable} ${styles.root} min-h-screen`}>

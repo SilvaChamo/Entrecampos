@@ -376,6 +376,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             { label: 'Páginas interiores', href: '/admin/layout/interiores' },
             { label: 'Categorias', href: '/admin/layout/categorias' },
             { label: 'Leitura de notícias', href: '/admin/layout/leitura' },
+            { label: 'Página institucional', href: '/admin/institucional' },
           ]
         },
         { href: '/admin/newsletter', icon: Mail, label: 'Newsletter' },
