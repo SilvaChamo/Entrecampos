@@ -10,6 +10,7 @@ import { isUuid } from '@/lib/api-guard';
 import { normalizeSpaces } from '@/lib/normalize-spaces';
 import { getSiteUser, siteAccess } from '@/lib/site-accounts';
 import { displayNameOf } from '@/lib/display-name';
+import { isEditorialCategory } from '@/lib/columnist-utils';
 import { attachToNextSchedule } from '@/lib/newsletter';
 import { newsStatus } from '@/lib/news-status';
 import { alterarLinha } from '@/lib/assinaturas';
@@ -80,7 +81,17 @@ async function saveWithColumnFallback(
 }
 
 const isOpinion = (v: unknown) => typeof v === 'string' && v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '') === 'opiniao';
-const NOT_OPINION_MSG = 'Só colunistas escrevem artigos de Opinião. Escolha outra categoria.';
+const NOT_OPINION_MSG = 'Só colunistas e o administrador escrevem artigos de Opinião. Escolha outra categoria.';
+const NOT_EDITORIAL_MSG = 'Só o administrador escreve o Editorial. Escolha outra categoria.';
+
+/** Categoria reservada que esta conta não pode pôr (a que o artigo já tinha pode manter-se). O colunista nem chega aqui: a sua é forçada. */
+function reservedCategoryError(payload: any, before: any, isAdmin: boolean): string | null {
+  if (isAdmin) return null;
+  const of = (n: any) => [n?.category, ...(Array.isArray(n?.categories) ? n.categories : [])];
+  if (of(payload).some(isEditorialCategory) && !of(before).some(isEditorialCategory)) return NOT_EDITORIAL_MSG;
+  if (of(payload).some(isOpinion) && !of(before).some(isOpinion)) return NOT_OPINION_MSG;
+  return null;
+}
 
 /** Faz a home, a categoria e a página de leitura mostrarem logo a notícia nova/editada (só o que mudou). */
 function refreshPublicPages(...refs: NewsRef[]) {
@@ -170,7 +181,8 @@ export async function POST(request: Request) {
         // Colunista (nível próprio ou somado a outro papel) escreve só opinião: a categoria é sempre Opinião, sem destaque, venha o que vier do formulário.
         // Quem publica (Editor e colunista) publica direto; o colunista simples fica nos pendentes. Isso decide-o `canPublish`, não este bloco.
         const access = siteAccess(userData.user);
-        isColumnist = access?.colunista === true || /^colunista$/i.test(access?.role ?? '');
+        // O administrador com perfil de colunista não fica limitado: só ganha o card na secção Colunistas.
+        isColumnist = access?.role !== 'Administrador' && (access?.colunista === true || /^colunista$/i.test(access?.role ?? ''));
         if (isColumnist) {
           payload.category = 'Opinião';
           payload.categories = [];
@@ -197,10 +209,9 @@ export async function POST(request: Request) {
       const draft = String(data.status ?? before?.status ?? '').toLowerCase() === 'draft';
       const textError = checkNewsText(payload.title ?? before?.title, draft ? undefined : payload.summary, before?.title);
       if (textError) return NextResponse.json({ error: textError }, { status: 400 });
-      // Quem escreve notícias não escreve Opinião (um artigo que já é de Opinião pode ser editado por quem tem permissão para o fazer).
-      if (!isColumnist && [payload.category, ...(Array.isArray(payload.categories) ? payload.categories : [])].some(isOpinion) && ![before?.category, ...(Array.isArray(before?.categories) ? before.categories : [])].some(isOpinion)) {
-        return NextResponse.json({ error: NOT_OPINION_MSG }, { status: 400 });
-      }
+      // Quem escreve notícias não escreve Opinião nem Editorial (um artigo que já o é pode ser editado por quem tem permissão para o fazer).
+      const reserved = isColumnist ? null : reservedCategoryError(payload, before, session.role === 'admin');
+      if (reserved) return NextResponse.json({ error: reserved }, { status: 400 });
       const state = newsStatus(data.status, canPublish, before?.status);
       if ('error' in state) return NextResponse.json({ error: state.error }, { status: state.code });
       if (state.status) updatePayload.status = state.status;
@@ -237,9 +248,8 @@ export async function POST(request: Request) {
       else refreshPublicPages(before ?? {}, updateData[0] ?? {});
       return NextResponse.json({ success: true, data: updateData, warning: warning || cropWarning });
     } else {
-      if (!isColumnist && [payload.category, ...(Array.isArray(payload.categories) ? payload.categories : [])].some(isOpinion)) {
-        return NextResponse.json({ error: NOT_OPINION_MSG }, { status: 400 });
-      }
+      const reserved = isColumnist ? null : reservedCategoryError(payload, null, session.role === 'admin');
+      if (reserved) return NextResponse.json({ error: reserved }, { status: 400 });
       const state = newsStatus(data.status, canPublish);
       if ('error' in state) return NextResponse.json({ error: state.error }, { status: state.code });
       const textError = checkNewsText(payload.title, String(data.status ?? '').toLowerCase() === 'draft' ? undefined : (payload.summary ?? ''));

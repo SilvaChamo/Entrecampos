@@ -427,14 +427,14 @@ export default function NewsAdminPage() {
           <h1 className="text-2xl font-normal w-full sm:w-auto max-sm:col-span-2">Notícias</h1>
           <Link
             href="/admin/noticias/reparar"
-            className="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap px-4 py-0 bg-amber-500 text-white rounded-md text-sm font-normal hover:bg-amber-600 transition-colors max-sm:px-2 max-sm:h-11 max-sm:py-0 max-sm:text-[12px]"
+            className="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap px-4 py-0 bg-amber-500 text-white rounded-md text-[13px] leading-5 font-normal hover:bg-amber-600 transition-colors max-sm:px-2 max-sm:h-11 max-sm:py-0 max-sm:text-[12px]"
           >
             <Wrench className="w-4 h-4" />
             Reparar Imagens
           </Link>
           <Link
             href="/admin/noticias/nova"
-            className="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap px-4 py-0 bg-white border border-[#00a651] text-[#00a651] rounded-md text-sm font-normal hover:bg-[#f6f7f7] transition-all max-sm:px-2 max-sm:h-11 max-sm:py-0 max-sm:text-[12px]"
+            className="flex h-9 items-center justify-center gap-1.5 whitespace-nowrap px-4 py-0 bg-white border border-[#00a651] text-[#00a651] rounded-md text-[13px] leading-5 font-normal hover:bg-[#f6f7f7] transition-all max-sm:px-2 max-sm:h-11 max-sm:py-0 max-sm:text-[12px]"
           >
             <Plus className="w-4 h-4" />
             Adicionar nova

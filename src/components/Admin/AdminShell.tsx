@@ -50,9 +50,12 @@ interface SidebarItemProps {
 /** Quem clica num link do menu para a página onde já está não a recarrega: avisa-se a página para voltar ao início (ex.: fechar a pasta aberta). */
 const avisarNavegacao = (href: string) => window.dispatchEvent(new CustomEvent('ec-nav', { detail: href }));
 
+/** Item activo: a página do item e, no Editorial, também o formulário de escrever e de editar. */
+const isHere = (pathname: string, href: string) => pathname === href || (href === '/admin/opiniao/editorial' && pathname.startsWith(`${href}/`));
+
 const SidebarItem = ({ href, icon: Icon, label, active, submenu, isOpen = false, onToggle }: SidebarItemProps) => {
   const pathname = usePathname();
-  const isChildActive = submenu?.some(item => pathname === item.href);
+  const isChildActive = submenu?.some(item => isHere(pathname, item.href));
   const [isHovered, setIsHovered] = useState(false);
   const isDashboard = label === 'Dashboard';
 
@@ -126,7 +129,7 @@ const SidebarItem = ({ href, icon: Icon, label, active, submenu, isOpen = false,
                 href={item.href}
                 onClick={() => avisarNavegacao(item.href)}
                 className={`group/sub block px-4 py-1.5 text-[13px] hover:text-[#39ff14] transition-colors border-l-[3px] border-transparent ml-[10px] ${
-                  pathname === item.href ? 'text-[#00a651] border-[#00a651]' : 'text-[#f0f0f1] hover:border-[#00a651]'
+                  isHere(pathname, item.href) ? 'text-[#00a651] border-[#00a651]' : 'text-[#f0f0f1] hover:border-[#00a651]'
                 }`}
               >
                 <span className="inline-block transition-transform duration-300 ease-out group-hover/sub:translate-x-1.5 motion-reduce:group-hover/sub:translate-x-0">{item.label}</span>
@@ -145,7 +148,7 @@ const SidebarItem = ({ href, icon: Icon, label, active, submenu, isOpen = false,
               href={item.href}
               onClick={() => avisarNavegacao(item.href)}
               className={`group/sub block px-4 py-1.5 text-[13px] hover:text-[#39ff14] transition-colors border-l-[3px] border-transparent ml-[10px] ${
-                pathname === item.href ? 'text-[#00a651] border-[#00a651]' : 'text-[#f0f0f1] hover:border-[#00a651]'
+                isHere(pathname, item.href) ? 'text-[#00a651] border-[#00a651]' : 'text-[#f0f0f1] hover:border-[#00a651]'
               }`}
             >
               <span className="inline-block transition-transform duration-300 ease-out group-hover/sub:translate-x-1.5 motion-reduce:group-hover/sub:translate-x-0">{item.label}</span>
@@ -323,6 +326,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           label: 'Opinião',
           submenu: [
             { label: 'Todos os artigos', href: '/admin/opiniao' },
+            { label: 'Editorial', href: '/admin/opiniao/editorial' },
             { label: 'Pendentes', href: '/admin/opiniao/pendentes' },
           ]
         },
@@ -585,7 +589,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         >
           <nav className="mt-0 min-h-0 flex-1 max-lg:overflow-y-auto">
             {menuItems.map((item) => {
-              const isChildActive = (item as any).submenu?.some((sub: any) => pathname === sub.href);
+              const isChildActive = (item as any).submenu?.some((sub: any) => isHere(pathname, sub.href));
               const isParentActive = pathname === item.href;
               const isActive = isParentActive || isChildActive;
               const shouldBeOpen = pickedByHand ? openSubmenu === item.label : isChildActive;

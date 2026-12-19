@@ -1,10 +1,7 @@
 'use client';
 
-import { Share2 } from 'lucide-react';
-
 export type SocialNet = 'facebook' | 'reels' | 'instagram' | 'linkedin' | 'twitter' | 'threads' | 'bluesky';
 export type SocialInfo = { network: SocialNet; enabled: boolean; configured: boolean; shared: boolean };
-export type MetricoolInfo = { configured: boolean; error: string | null };
 
 /** Ícones; as redes sem ícone próprio mostram a inicial do nome num círculo. */
 const ICONES: Record<string, string> = {
@@ -29,7 +26,6 @@ const REDES: Record<SocialNet, { nome: string; icone: string; cor: string }> = {
 export const SOCIAL_LABEL = Object.fromEntries(Object.entries(REDES).map(([k, v]) => [k, v.nome])) as Record<SocialNet, string>;
 export const isActive = (n: SocialInfo) => n.enabled && n.configured;
 
-const METRICOOL = 'https://app.metricool.com';
 const linha = 'flex w-full items-center gap-2 whitespace-nowrap';
 
 function Icone({ rede, cor }: { rede: SocialNet; cor?: string }) {
@@ -50,7 +46,6 @@ function Icone({ rede, cor }: { rede: SocialNet; cor?: string }) {
 
 interface Props {
   networks: SocialInfo[];
-  metricool: MetricoolInfo;
   picked: SocialNet[];
   /** Notícia que já esteve no ar: as redes vêm desmarcadas. */
   jaPublicada: boolean;
@@ -61,10 +56,10 @@ interface Props {
 }
 
 /** Corpo do card «Redes sociais»: as activas (com a cor da rede) para escolher e as inactivas (desfocadas) para activar. */
-export default function SocialNetworks({ networks, metricool, picked, jaPublicada, onToggle, onActivate, busy, canConfigure }: Props) {
+export default function SocialNetworks({ networks, picked, jaPublicada, onToggle, onActivate, busy, canConfigure }: Props) {
   const activas = networks.filter(isActive);
-  // Os Reels não passam pela Metricool: sem os dados da Página não há o que activar.
-  const inactivas = networks.filter((n) => !isActive(n) && (n.network !== 'reels' || n.configured));
+  // Reels sem os dados da Página, e redes sem ligação própria, não têm o que activar.
+  const inactivas = networks.filter((n) => !isActive(n) && (n.configured || ['facebook', 'instagram', 'linkedin'].includes(n.network)));
   return (
     <>
       {activas.length === 0 && <p className="text-[#50575e]">Ainda não há redes activas.</p>}
@@ -94,9 +89,9 @@ export default function SocialNetworks({ networks, metricool, picked, jaPublicad
               </span>
             );
             const accao = <span className="ml-auto text-[12px] text-[#008f45]">{busy === n.network ? 'A activar…' : 'Activar'}</span>;
-            // Já ligada mas desligada nas definições: activa-se aqui. Por ligar: liga-se na Metricool.
+            // Já ligada mas desligada nas definições: activa-se aqui. Por ligar: liga-se em Redes sociais.
             if (!n.configured) {
-              return <a key={n.network} href={METRICOOL} target="_blank" rel="noopener noreferrer" aria-label={`Activar ${REDES[n.network].nome} em app.metricool.com`} className={linha}>{apagada}{accao}</a>;
+              return <a key={n.network} href="/admin/redes-sociais" target="_blank" rel="noopener noreferrer" aria-label={`Activar ${REDES[n.network].nome} em Redes sociais`} className={linha}>{apagada}{accao}</a>;
             }
             return (
               <button key={n.network} type="button" disabled={!canConfigure || busy !== null} title={canConfigure ? undefined : 'Só o administrador activa redes'} onClick={() => onActivate(n.network)} aria-label={`Activar ${REDES[n.network].nome}`} className={`${linha} text-left disabled:cursor-not-allowed`}>
@@ -108,12 +103,6 @@ export default function SocialNetworks({ networks, metricool, picked, jaPublicad
       )}
 
       <div className="space-y-1.5 border-t border-[#f0f0f1] pt-2 text-[12px] empty:hidden">
-        {metricool.error && <p className="text-[#d63638]">{metricool.error}</p>}
-        {!metricool.configured && canConfigure && (
-          <a href="/admin/redes-sociais" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 whitespace-nowrap text-[#2271b1] underline">
-            <Share2 className="h-3.5 w-3.5 shrink-0" /> Ligar todas as redes sociais
-          </a>
-        )}
         {activas.length > 0 && <p className="text-[#646970]">{jaPublicada ? 'Notícia já publicada: marque as redes para onde a quer enviar.' : 'Ao publicar, a notícia segue para as redes marcadas.'} Uma falha numa rede nunca impede a publicação no site.</p>}
       </div>
     </>

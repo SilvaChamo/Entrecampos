@@ -23,6 +23,8 @@ export type Columnist = {
   instagram: string;
   linkedin: string;
   x: string;
+  /** Administrador sem o nível de colunista: o card só aparece quando há um artigo de Opinião dele. */
+  soComArtigos?: boolean;
 };
 
 export const SOCIAL_KEYS = ['facebook', 'instagram', 'linkedin', 'x'] as const;
@@ -41,12 +43,15 @@ async function readAccounts(): Promise<Columnist[]> {
     if (error) throw new Error(error.message);
     for (const u of data.users) {
       const access = siteAccess(u);
-      if (!access || !access.approved || !(access.colunista || /^colunista$/i.test(access.role))) continue;
+      if (!access || !access.approved) continue;
+      const colunista = access.colunista || /^colunista$/i.test(access.role);
+      if (!colunista && access.role !== 'Administrador') continue;
       const m = (u.user_metadata || {}) as Record<string, unknown>;
       const nome = displayNameOf(u);
       list.push({
         id: u.id,
         nome,
+        ...(colunista ? {} : { soComArtigos: true }),
         handle: String(m.username || u.email?.split('@')[0] || '').replace(/^@+/, '').replace(/[^\w.-]/g, '').slice(0, 40),
         // Foto da conta; sem ela, o avatar do e-mail (se o e-mail não tiver, o card mostra as iniciais).
         foto: cleanUrl(m.avatar_url) || gravatarUrl(u.email),
@@ -62,7 +67,7 @@ async function readAccounts(): Promise<Columnist[]> {
   return list.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 }
 
-const cached = unstable_cache(async () => readAccounts(), ['columnists-accounts'], { tags: ['columnists'], revalidate: 604800 });
+const cached = unstable_cache(async () => readAccounts(), ['columnists-accounts', 'v2'], { tags: ['columnists'], revalidate: 604800 });
 
 /** Para o site público (com cache de 7 dias; mudar uma conta limpa-a logo). */
 export async function getColumnists(): Promise<Columnist[]> {

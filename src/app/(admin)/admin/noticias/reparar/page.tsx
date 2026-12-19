@@ -549,7 +549,7 @@ export default function NewsRepairPage() {
               <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
               <h2 className="text-2xl font-bold text-[#1d2327]">Tudo Reparado!</h2>
               <p className="text-[#50575e] mt-2">Todas as notícias têm agora imagens válidas no servidor.</p>
-              <Link href="/admin/noticias" className="inline-block mt-6 px-6 py-2 bg-[#00a651] text-white rounded font-bold">
+              <Link href="/admin/noticias" className="inline-block mt-6 px-6 py-2 text-[13px] leading-6 bg-[#00a651] text-white rounded font-bold">
                 Voltar às Notícias
               </Link>
             </div>

@@ -2,13 +2,12 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
-import { ChevronLeft, ChevronRight, Facebook, Instagram, Linkedin, Twitter } from 'lucide-react';
+import { Facebook, Instagram, Linkedin, Twitter } from 'lucide-react';
 import { CardTitle } from '@/components/Expnews/blocks';
 import Avatar from '@/components/Avatar';
 import type { Columnist } from '@/lib/columnists';
 
-export type ColumnistItem = { columnist: Columnist; post: { slug: string; title: string } | null };
+export type ColumnistItem = { columnist: Columnist; post: { slug: string; title: string; excerpt?: string } | null };
 
 const SOCIALS = [
   { key: 'facebook', label: 'Facebook', Icon: Facebook },
@@ -17,161 +16,134 @@ const SOCIALS = [
   { key: 'x', label: 'X', Icon: Twitter },
 ] as const;
 
-function Socials({ c, className = '' }: { c: Columnist; className?: string }) {
-  const list = SOCIALS.filter((s) => c[s.key]);
-  if (list.length === 0) return null;
-  return (
-    <div className={`items-center gap-1 ${className}`}>
-      {list.map(({ key, label, Icon }) => (
-        <a
-          key={key}
-          href={c[key]}
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          aria-label={`${label} de ${c.nome}`}
-          className="flex h-7 w-7 items-center justify-center text-[#222] transition-colors hover:text-[#d6101c]">
-          <Icon className="h-4 w-4" />
-        </a>
-      ))}
-    </div>
-  );
-}
-
-const GAP = 12; // = gap-3
-const SLIDE_MS = 500;
-const AUTOPLAY_MS = 6000;
+const AUTOPLAY_MS = 8000;
+/** Sulcos do campo: onde cada um chega à base do desenho (todos partem do mesmo ponto no horizonte). */
+const FURROWS = [-310, -190, -105, -40, 10, 50, 90, 140, 205, 290, 410];
 
 /**
- * Colunistas da home: carrossel de cards numa única linha (3 no ecrã largo, 2 no médio, 1 no telemóvel), no desenho do
- * cartão de citação de referência: o cartão branco tem por cima a foto redonda (com o anel bege) a sobrepor o cartão
- * escuro do nome e do @; por baixo vêm o título do artigo e, na mesma linha, o botão "Ler artigo" e as redes sociais.
- * Avança um card de cada vez (sozinho, pelas setas ou pelo toque), em loop infinito, como a faixa de categoria.
+ * Colunistas da home: um card de cada vez, à largura da coluna. À esquerda, um campo lavrado onde o retrato nasce no
+ * horizonte como o sol (verde nos colunistas, vermelho no Editorial); à direita, o artigo e a assinatura. Os retratos por
+ * baixo escolhem o colunista. Os cards ficam sobrepostos na mesma célula, para a altura não saltar ao mudar.
  */
-export default function Columnists({ items: initial, label = 'Colunistas' }: { items: ColumnistItem[]; label?: string }) {
-  const [items, setItems] = useState(initial);
-  const track = useRef<HTMLDivElement>(null);
-  const busy = useRef(false);
-  const touchX = useRef<number | null>(null);
+export default function Columnists({ items, label = 'Colunistas' }: { items: ColumnistItem[]; label?: string }) {
+  const [active, setActive] = useState(0);
   const paused = useRef(false);
-  const moveRef = useRef<(direction: 1 | -1) => void>(() => {});
+  const touchX = useRef<number | null>(null);
+  const count = items.length;
 
   useEffect(() => {
-    if (initial.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (count < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setInterval(() => {
-      if (!paused.current && document.visibilityState === 'visible') moveRef.current(1);
+      if (!paused.current && document.visibilityState === 'visible') setActive((i) => (i + 1) % count);
     }, AUTOPLAY_MS);
     return () => window.clearInterval(timer);
-  }, [initial.length]);
+  }, [count]);
 
-  if (initial.length === 0) return null;
-
-  const move = (direction: 1 | -1) => {
-    const el = track.current;
-    const first = el?.firstElementChild as HTMLElement | null;
-    if (!el || !first || busy.current) return;
-    busy.current = true;
-    const step = first.offsetWidth + GAP;
-    const slide = (to: number, then: () => void) => {
-      el.style.transition = `transform ${SLIDE_MS}ms ease`;
-      el.style.transform = `translateX(${to}px)`;
-      window.setTimeout(then, SLIDE_MS + 30);
-    };
-    if (direction === 1) {
-      slide(-step, () => {
-        flushSync(() => setItems((a) => [...a.slice(1), a[0]]));
-        el.style.transition = 'none';
-        el.style.transform = 'translateX(0)';
-        busy.current = false;
-      });
-    } else {
-      flushSync(() => setItems((a) => [a[a.length - 1], ...a.slice(0, -1)]));
-      el.style.transition = 'none';
-      el.style.transform = `translateX(${-step}px)`;
-      void el.offsetWidth;
-      slide(0, () => {
-        busy.current = false;
-      });
-    }
-  };
-  moveRef.current = move;
-  const arrow = 'flex h-8 w-8 items-center justify-center bg-black/55 text-white hover:bg-[#d6101c]';
+  if (count === 0) return null;
+  const current = active % count;
 
   return (
-    <section className="ec-reveal">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <CardTitle>{label}</CardTitle>
-        </div>
-        {initial.length > 1 && (
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button type="button" onClick={() => move(-1)} aria-label="Colunista anterior" className={arrow}>
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <button type="button" onClick={() => move(1)} aria-label="Colunista seguinte" className={arrow}>
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </div>
-        )}
+    <section
+      className="ec-reveal [container-type:inline-size]"
+      onMouseEnter={() => (paused.current = true)}
+      onMouseLeave={() => (paused.current = false)}
+      onFocus={() => (paused.current = true)}
+      onBlur={() => (paused.current = false)}
+    >
+      <div className="mb-3">
+        <CardTitle>{label}</CardTitle>
       </div>
 
       <div
-        className="overflow-hidden"
-        onMouseEnter={() => (paused.current = true)}
-        onMouseLeave={() => (paused.current = false)}
-        onFocus={() => (paused.current = true)}
-        onBlur={() => (paused.current = false)}
+        className="grid"
         onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
-          if (touchX.current === null || initial.length < 2) return;
+          if (touchX.current === null) return;
           const dx = e.changedTouches[0].clientX - touchX.current;
           touchX.current = null;
-          if (Math.abs(dx) > 40) move(dx < 0 ? 1 : -1);
+          if (Math.abs(dx) > 40) setActive((current + (dx < 0 ? 1 : count - 1)) % count);
         }}
       >
-        <div ref={track} className="flex gap-3">
-          {items.map(({ columnist: c, post }) => (
-            <article key={c.id} className="flex w-full shrink-0 pt-9 sm:w-[calc((100%-12px)/2)] sm:pt-[44px] lg:w-[calc((100%-24px)/3)]">
-              {/* Os cards da fila têm todos a mesma altura (a do mais alto), sem reservar espaço no título. */}
-              <div className="relative flex flex-1 flex-col bg-white px-3 pb-3 pt-10 shadow-sm sm:px-5 sm:pt-12">
-                {/* Cartão do nome: nasce por baixo da foto e passa a linha de cima do cartão. */}
-                <div className="absolute -top-[26px] left-[56px] right-3 z-10 sm:-top-[30px] sm:left-[90px]">
-                  <div className="flex h-11 w-fit max-w-full min-w-0 flex-col justify-center bg-[#231f20] pl-[40px] pr-5 sm:h-[51px] sm:pl-[30px]">
-                    <div className="truncate text-[16px] leading-tight text-white sm:text-[18px]">{c.nome}</div>
-                    {c.handle && <div className="truncate text-[11px] leading-tight text-gray-400">@{c.handle}</div>}
-                  </div>
-                </div>
-                {/* Foto: dentro do cartão, afastada da esquerda, sobre o cartão do nome. */}
+        {items.map(({ columnist: c, post }, i) => {
+          const editorial = c.id === 'editorial';
+          const socials = SOCIALS.filter((s) => c[s.key]);
+          return (
+            <article
+              key={c.id}
+              className={`flex min-w-0 flex-col bg-white shadow-sm transition-[opacity,visibility] duration-500 [grid-area:1/1] [@container(min-width:520px)]:flex-row ${i === current ? '' : 'invisible opacity-0'}`}
+            >
+              {/* O campo: céu em cima, terra lavrada em baixo, o retrato no horizonte. */}
+              <div className={`relative h-[150px] shrink-0 overflow-hidden [@container(min-width:520px)]:h-auto [@container(min-width:520px)]:min-h-[260px] [@container(min-width:520px)]:w-[34%] ${editorial ? 'bg-[#a51c22]' : 'bg-[#0f6b36]'}`}>
+                <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-1/2 w-full">
+                  <rect width="100" height="100" className={editorial ? 'fill-[#6e1015]' : 'fill-[#08431f]'} />
+                  {FURROWS.map((x) => (
+                    <path key={x} d={`M50 0L${x} 100`} fill="none" stroke="#d9cdbb" strokeOpacity="0.45" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                  ))}
+                </svg>
                 <Avatar
                   src={c.foto}
                   name={c.nome}
-                  className="absolute -top-9 left-3 z-20 h-16 w-16 border-2 border-[#231f20] object-cover ring-4 ring-[#d9cdbb] sm:-top-[44px] sm:left-5 sm:h-20 sm:w-20"
-                  initialsClassName="bg-[#e7e0d4] text-[22px] text-[#231f20] sm:text-[26px]"
+                  className="absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white object-cover ring-4 ring-[#d9cdbb] [@container(min-width:700px)]:h-32 [@container(min-width:700px)]:w-32"
+                  initialsClassName="text-[30px] text-[#231f20]"
                 />
+              </div>
+
+              <div className="flex min-w-0 flex-1 flex-col p-4 md:p-5">
                 {post ? (
-                  <Link href={`/noticias/${post.slug}`} className="block">
-                    <h4 className="line-clamp-3 text-[16px] font-bold leading-snug text-[#222] hover:text-[#d6101c]">{post.title}</h4>
-                  </Link>
+                  <>
+                    <Link href={`/noticias/${post.slug}`} className="block">
+                      <h4 className="line-clamp-3 text-[18px] font-normal leading-tight text-[#222] hover:text-[#d6101c] md:text-[20px] lg:text-[24px]">{post.title}</h4>
+                    </Link>
+                    {post.excerpt && <p className="mt-2 line-clamp-2 text-[14px] leading-normal text-gray-600 md:text-[15px] lg:text-[16px]">{post.excerpt}</p>}
+                  </>
                 ) : (
-                  <p className="text-[14px] leading-snug text-gray-500">Ainda sem artigos de opinião publicados.</p>
+                  <p className="text-[14px] leading-normal text-gray-500 md:text-[15px] lg:text-[16px]">Ainda sem artigos de opinião publicados</p>
                 )}
-                {/* Linha que separa tudo; por baixo, na mesma linha, o botão (da largura da foto) e as redes sociais. Ficam sempre no fundo do card. */}
-                {(post || SOCIALS.some((x) => c[x.key])) && (
-                  <div className="mt-auto pt-3">
-                    <div className="-mx-3 flex items-center gap-4 border-t border-gray-300 px-3 pt-3 sm:-mx-5 sm:px-5">
+
+                {/* Assinatura: quem escreve, sempre no fundo do card. */}
+                <div className="mt-auto pt-4">
+                  <div className={`border-l-4 pl-3 ${editorial ? 'border-[#a51c22]' : 'border-[#0f6b36]'}`}>
+                    <p className="truncate text-[16px] leading-tight text-[#222]">{c.nome}</p>
+                    {c.handle && <p className="truncate text-[12px] leading-tight text-gray-500">@{c.handle}</p>}
+                  </div>
+                  {(post || socials.length > 0) && (
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
                       {post && (
-                        <Link href={`/noticias/${post.slug}`} className="flex h-7 w-16 shrink-0 items-center justify-center bg-[#d6101c] text-[12px] text-white hover:bg-[#b50d17] sm:w-20">
+                        <Link href={`/noticias/${post.slug}`} className="flex h-11 items-center bg-[#d6101c] px-6 text-[15px] text-white hover:bg-[#b50d17]">
                           Ler artigo
                         </Link>
                       )}
-                      <Socials c={c} className="flex" />
+                      {socials.map(({ key, label: social, Icon }) => (
+                        <a key={key} href={c[key]} target="_blank" rel="noopener noreferrer nofollow" aria-label={`${social} de ${c.nome}`} className="flex h-9 w-9 items-center justify-center text-[#222] transition-colors hover:text-[#d6101c]">
+                          <Icon className="h-4 w-4" />
+                        </a>
+                      ))}
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </article>
+          );
+        })}
+      </div>
+
+      {count > 1 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {items.map(({ columnist: c }, i) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setActive(i)}
+              aria-label={`Ver ${c.nome}`}
+              aria-pressed={i === current}
+              title={c.nome}
+              className={`h-11 w-11 overflow-hidden rounded-full border-2 bg-white transition-opacity ${i === current ? 'border-[#d6101c]' : 'border-transparent opacity-60 hover:opacity-100'}`}
+            >
+              <Avatar src={c.foto} name={c.nome} className="h-full w-full object-cover" initialsClassName="text-[13px] text-[#231f20]" />
+            </button>
           ))}
         </div>
-      </div>
+      )}
     </section>
   );
 }

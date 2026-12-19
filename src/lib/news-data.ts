@@ -66,6 +66,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   'mulher-agrario': 'Mulher agrário',
   curiosidade: 'Curiosidade',
   opiniao: 'Opinião',
+  editorial: 'Editorial',
   'agro-negocio': 'Agro-negócio',
   'agro-pecuaria': 'Agro-pecuária',
   'agro-processamento': 'Agro-processamento',

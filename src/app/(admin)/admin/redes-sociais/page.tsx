@@ -6,19 +6,15 @@ import { CheckCircle2, ChevronDown, CircleAlert, CircleSlash, ExternalLink, Refr
 import Spinner from '@/components/Common/Spinner';
 
 type Share = 'facebook' | 'reels' | 'instagram' | 'linkedin';
-/** Redes sem cartão próprio: só se publica nelas pela Metricool. */
-const SO_METRICOOL = { twitter: 'X (Twitter)', threads: 'Threads', bluesky: 'Bluesky' };
-type SoMetricool = keyof typeof SO_METRICOOL;
-type KeyName = 'metaPageId' | 'metaPageToken' | 'metaIgId' | 'linkedinOrgId' | 'linkedinToken' | 'metricoolToken' | 'metricoolUserId' | 'metricoolBlogId';
+type KeyName = 'metaPageId' | 'metaPageToken' | 'metaIgId' | 'linkedinOrgId' | 'linkedinToken';
 type KeyState = 'painel' | 'servidor' | 'em-falta';
 type Conn = { network: 'facebook' | 'instagram' | 'linkedin'; state: 'ligado' | 'erro' | 'sem-chaves'; detail: string };
 type Data = {
-  settings: Record<Share | SoMetricool, boolean>;
+  settings: Record<Share, boolean>;
   profiles: Record<string, string>;
   configured: Record<Share, boolean>;
   keys: Record<KeyName, KeyState>;
   connection: Conn[] | null;
-  metricool: { configured: boolean; networks: string[]; error: string | null; off: boolean };
 };
 
 type Campo = { id: string; label: string; ajuda?: string; tipo: 'perfil' | 'chave'; segredo?: boolean };
@@ -56,26 +52,7 @@ function Interruptor({ on, label, onClick }: { on: boolean; label: string; onCli
 
 const CARTOES: Cartao[] = [
   {
-    id: 'metricool', nome: 'Metricool', exemplo: '',
-    texto: 'As redes que ligar em app.metricool.com passam a receber as notícias publicadas, sem mais configurações.',
-    guia: {
-      titulo: 'Como ligar a Metricool',
-      links: [{ texto: 'Abrir app.metricool.com', href: 'https://app.metricool.com' }],
-      passos: [
-        'Entre em app.metricool.com, abra a marca do EntreCAMPOS e ligue as redes sociais.',
-        'Abra as definições da conta, no separador API, e copie o token de acesso (a API só existe nos planos Advanced e Custom).',
-        'Os números userId e blogId aparecem no endereço da página quando a marca está aberta.',
-        'Cole os três valores nos campos abaixo e carregue em Guardar. Só é preciso fazer isto uma vez: as redes ligadas depois aparecem sozinhas.',
-      ],
-    },
-    campos: [
-      { id: 'metricoolUserId', label: 'userId', tipo: 'chave' },
-      { id: 'metricoolBlogId', label: 'blogId (marca)', tipo: 'chave' },
-      { id: 'metricoolToken', label: 'Token de acesso', tipo: 'chave', segredo: true },
-    ],
-  },
-  {
-    id: 'facebook', nome: 'Facebook (Página)', partilha: 'facebook', liga: 'facebook', exemplo: 'https://www.facebook.com/j.entrecampos.co.mz',
+    id: 'facebook', nome: 'Facebook (Página)', partilha: 'facebook', liga: 'facebook', exemplo: 'https://www.facebook.com/entrecamposblog',
     texto: 'Publica na Página do EntreCAMPOS a foto da notícia com o título, o resumo e o link.',
     guia: {
       titulo: 'Como obter o ID e o token da Página do Facebook',
@@ -105,7 +82,7 @@ const CARTOES: Cartao[] = [
     campos: [],
   },
   {
-    id: 'instagram', nome: 'Instagram', partilha: 'instagram', liga: 'instagram', exemplo: 'https://www.instagram.com/entrecampos.co.mz/',
+    id: 'instagram', nome: 'Instagram', partilha: 'instagram', liga: 'instagram', exemplo: 'https://www.instagram.com/entrecamposblog/',
     texto: 'Publica a foto da notícia com título e resumo na legenda. O Instagram não aceita links: o endereço fica no perfil.',
     nota: 'Usa a ligação do Facebook: a conta Instagram Business ligada à Página é encontrada sozinha. O ID só é preciso se a Página tiver mais do que uma conta.',
     campos: [
@@ -189,13 +166,8 @@ export default function RedesSociaisPage() {
 
   // Guia de activação: aberto por defeito enquanto a rede não está ligada; depois, o que o utilizador escolher.
   const [guias, setGuias] = useState<Record<string, boolean>>({});
-  const guiaAberto = (c: Cartao) => guias[c.id] ?? (c.partilha ? !data?.configured[c.partilha] : c.id === 'metricool' && !data?.metricool.configured);
-  // Metricool com os dados guardados: o interruptor liga ou desliga a partilha; sem dados, só abre o cartão.
-  const ligado = (c: Cartao) => {
-    if (c.partilha) return !!data?.settings[c.partilha];
-    if (c.id === 'metricool' && data?.metricool.configured) return !data.metricool.off;
-    return !!extras[c.id];
-  };
+  const guiaAberto = (c: Cartao) => guias[c.id] ?? (!!c.partilha && !data?.configured[c.partilha]);
+  const ligado = (c: Cartao) => (c.partilha ? !!data?.settings[c.partilha] : !!extras[c.id]);
 
   const guardar = async (c: Cartao, opts: { limpar?: boolean } = {}) => {
     setBusy(c.id);
@@ -225,24 +197,21 @@ export default function RedesSociaisPage() {
     if (!data) return;
     setMsg(null);
     if (c.partilha) return alternarRede(c.partilha, on);
-    if (c.id === 'metricool' && data.metricool.configured) return alternarRede('metricool', on);
     setExtras({ ...extras, [c.id]: on });
     if (!on && perfis[c.id]) { setPerfis({ ...perfis, [c.id]: '' }); await guardar(c, { limpar: true }); }
   };
 
   // O interruptor muda logo no ecrã e grava; se a gravação falhar, volta atrás.
-  const alternarRede = async (rede: Share | SoMetricool | 'metricool', on: boolean) => {
+  const alternarRede = async (rede: Share, on: boolean) => {
     if (!data) return;
     setMsg(null);
     const antes = data;
-    setData(rede === 'metricool' ? { ...data, metricool: { ...data.metricool, off: !on } } : { ...data, settings: { ...data.settings, [rede]: on } });
+    setData({ ...data, settings: { ...data.settings, [rede]: on } });
     try {
       const res = await fetch('/api/admin/redes-sociais', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [rede]: on }) });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Erro ao guardar.');
-      // A Metricool muda o que está ligado nos outros cartões: lê-se tudo de novo.
-      if (rede === 'metricool') await load(true);
-      else setData((cur) => (cur ? { ...cur, settings: d.settings } : cur));
+      setData((cur) => (cur ? { ...cur, settings: d.settings } : cur));
     } catch (err) {
       setData(antes);
       setMsg({ tipo: 'erro', texto: err instanceof Error ? err.message : 'Erro ao guardar.' });
@@ -254,13 +223,6 @@ export default function RedesSociaisPage() {
   }
 
   const estadoLigacao = (c: Cartao) => {
-    if (c.id === 'metricool') {
-      const m = data.metricool;
-      if (!m.configured) return <><CircleSlash className="mt-px h-3.5 w-3.5 shrink-0 text-[#646970]" /><span className="text-[#646970]">Sem ligação: faltam os três dados abaixo.</span></>;
-      if (m.error) return <><CircleAlert className="mt-px h-3.5 w-3.5 shrink-0 text-[#d63638]" /><span className="text-[#d63638]">Erro na ligação: {m.error}</span></>;
-      const redes = m.networks.map((n) => CARTOES.find((x) => x.partilha === n)?.nome ?? SO_METRICOOL[n as SoMetricool]);
-      return <><CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0 text-[#00a651]" /><span className="text-[#008f45]">{redes.length ? `Ligado. Redes: ${redes.join(', ')}.` : 'Ligado, ainda sem redes: ligue-as em app.metricool.com.'}</span></>;
-    }
     if (!c.partilha) return null;
     const conn = c.liga ? data.connection?.find((x) => x.network === c.liga) : undefined;
     if (!data.configured[c.partilha]) return <><CircleSlash className="mt-px h-3.5 w-3.5 shrink-0 text-[#646970]" /><span className="text-[#646970]">Sem ligação: faltam os dados de ligação.</span></>;
@@ -301,7 +263,7 @@ export default function RedesSociaisPage() {
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] text-[#1d2327]">{c.nome}</p>
                   <p className="mt-0.5 text-[13px] leading-5 text-[#50575e]">{c.texto}</p>
-                  {(c.partilha || c.id === 'metricool') && <Desliza open={on}><p className="mt-1.5 flex items-start gap-1.5 text-[12px]">{estadoLigacao(c)}</p></Desliza>}
+                  {c.partilha && <Desliza open={on}><p className="mt-1.5 flex items-start gap-1.5 text-[12px]">{estadoLigacao(c)}</p></Desliza>}
                 </div>
               </div>
 
@@ -309,12 +271,6 @@ export default function RedesSociaisPage() {
                 <Desliza open={on}>
                 <div className="mt-3 space-y-3 border-t border-[#f0f0f1] pt-3 sm:ml-14">
                   {c.nota && <p className="text-[12px] leading-5 text-[#646970]">{c.nota}</p>}
-                  {c.id === 'metricool' && (Object.keys(SO_METRICOOL) as SoMetricool[]).filter((n) => data.metricool.networks.includes(n)).map((n) => (
-                    <div key={n} className="flex items-center gap-3 whitespace-nowrap text-[13px] text-[#1d2327]">
-                      <Interruptor on={data.settings[n]} label={`Partilhar no ${SO_METRICOOL[n]}`} onClick={() => alternarRede(n, !data.settings[n])} />
-                      {SO_METRICOOL[n]}
-                    </div>
-                  ))}
                   {c.guia && (
                     <div className="rounded-md border border-[#ccd0d4] bg-[#f6f7f7] text-[13px] leading-6 text-[#2c3338]">
                       <button type="button" aria-expanded={guiaAberto(c)} onClick={() => setGuias({ ...guias, [c.id]: !guiaAberto(c) })} className="flex w-full items-center justify-between gap-2 p-3 text-left text-[#1d2327]">

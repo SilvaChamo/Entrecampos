@@ -119,7 +119,7 @@ export default function EtiquetasPage() {
               </button>
               <button 
                 onClick={() => setIsAdding(false)}
-                className="flex items-center gap-2 px-4 py-2 border border-[#ccd0d4] rounded-md hover:bg-[#f6f7f7]"
+                className="flex items-center gap-2 px-4 py-2 text-[13px] leading-6 border border-[#ccd0d4] rounded-md hover:bg-[#f6f7f7]"
               >
                 <X className="w-4 h-4" /> Cancelar
               </button>

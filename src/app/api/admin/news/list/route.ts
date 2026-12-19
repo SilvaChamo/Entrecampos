@@ -4,7 +4,7 @@ import { createClient } from '@/lib/base-dados';
 import { requireAuth } from '@/lib/api-guard';
 import { canEditNews, hasPermission } from '@/lib/permissions';
 import { getAllPosts, matchesSearch, notNewsSlugs, searchText } from '@/lib/news-data';
-import { sameAuthor } from '@/lib/columnist-utils';
+import { isOpinionCategory, sameAuthor } from '@/lib/columnist-utils';
 import { displayNameOf } from '@/lib/display-name';
 import { lerLinha } from '@/lib/assinaturas';
 import { EXTRAS_SLUG, type NewsExtras } from '@/lib/news-extras';
@@ -112,7 +112,7 @@ export async function GET(req: NextRequest) {
       const excluded = notNewsSlugs();
       // Opinião tem listas próprias (menu Artigos de Opinião): com ?tipo=opiniao só vêm elas; quem publica (administrador, editor)
       // não as vê misturadas com as notícias. Quem só escreve (contribuidor, colunista) continua a ver os seus artigos todos.
-      const opinion = (r: any) => String(r.category ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim() === 'opiniao';
+      const opinion = (r: any) => isOpinionCategory(r.category);
       const onlyOpinion = req.nextUrl.searchParams.get('tipo') === 'opiniao';
       const hideOpinion = (!estado || estado === 'pending') && !onlyOpinion && !meus && hasPermission(guard.session.role, 'publicar_artigos');
       // Os artigos do próprio (pelo nome de autor da conta), de qualquer categoria e estado.

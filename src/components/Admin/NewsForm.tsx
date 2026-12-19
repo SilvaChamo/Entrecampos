@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { supabase, SITE_ID } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import ImageChooser, { uploadToLibrary, type ChosenImage } from '@/components/Admin/ImageChooser';
@@ -9,7 +9,7 @@ import CropDialog from '@/components/Admin/CropDialog';
 import { TITLE_MAX } from '@/lib/news-limits';
 import { redesMarcadas } from '@/lib/news-status';
 import NewsPreview from '@/components/Admin/NewsPreview';
-import SocialNetworks, { SOCIAL_LABEL, isActive, type SocialNet, type SocialInfo, type MetricoolInfo } from '@/components/Admin/SocialNetworks';
+import SocialNetworks, { SOCIAL_LABEL, isActive, type SocialNet, type SocialInfo } from '@/components/Admin/SocialNetworks';
 import AdminSelect from '@/components/Admin/AdminSelect';
 import type { Recorte } from '@/lib/news-extras';
 import { hasPermission } from '@/lib/permissions';
@@ -79,6 +79,8 @@ const catKey = (v: string) => {
   return RENAMED[base] ?? base;
 };
 
+const isReserved = (v: string) => ['opiniao', 'editorial'].includes(catKey(v));
+
 /** Cabeçalho de um card da barra lateral: a seta recolhe/expande o conteúdo. */
 function CollapsibleHeader({ title, open, onToggle, onUp, onDown }: { title: string; open: boolean; onToggle: () => void; onUp?: () => void; onDown?: () => void }) {
   return (
@@ -124,6 +126,8 @@ interface NewsFormProps {
 
 export default function NewsForm({ initialData, isEdit = false }: NewsFormProps) {
   const router = useRouter();
+  // Dentro de Opinião → Editorial o artigo é um editorial: começa com essa categoria e volta à lista dos editoriais.
+  const editorial = usePathname().startsWith('/admin/opiniao/editorial');
   const { user: authUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [isImageSelectorOpen, setIsImageSelectorOpen] = useState(false);
@@ -174,8 +178,8 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
     slug: '',
     content: '',
     summary: '',
-    category: 'agricultura',
-    categories: ['agricultura'] as string[],
+    category: editorial ? 'editorial' : 'agricultura',
+    categories: [editorial ? 'editorial' : 'agricultura'] as string[],
     featured: false,
     suggest: false,
     image_url: '',
@@ -308,10 +312,11 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
   // Colunista (nível próprio ou somado a outro): só escreve artigos de Opinião, por isso não tem os cards de categorias nem de imagem de destaque.
   // Quem escreve notícias não escreve Opinião. O servidor impõe as mesmas regras ao gravar.
   const [isColumnist, setIsColumnist] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
     fetch('/api/admin/users/me', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setIsColumnist(data?.user?.colunista === true))
+      .then((data) => { setIsColumnist(data?.user?.colunista === true); setIsAdmin(data?.user?.isAdmin === true); })
       .catch(() => {});
   }, []);
 
@@ -329,7 +334,7 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
   }, []);
 
   // Redes sociais: só quem pode publicar as vê. As que já receberam esta notícia não se repetem; as outras activas vêm marcadas só na primeira publicação.
-  const [social, setSocial] = useState<{ networks: SocialInfo[]; metricool: MetricoolInfo } | null>(null);
+  const [social, setSocial] = useState<{ networks: SocialInfo[] } | null>(null);
   const [socialFlip, setSocialFlip] = useState<SocialNet[]>([]);
   const [activating, setActivating] = useState<SocialNet | null>(null);
   const newsId = isEdit ? (initialData?.id as string | undefined) : undefined;
@@ -344,7 +349,7 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
   }, [isEdit, newsId]);
   useEffect(() => {
     void loadSocial();
-    // Quem foi ligar uma rede a app.metricool.com vê-a assim que volta a este separador.
+    // Quem foi ligar uma rede a Redes sociais vê-a assim que volta a este separador.
     const back = () => { if (document.visibilityState === 'visible') void loadSocial(true); };
     document.addEventListener('visibilitychange', back);
     return () => document.removeEventListener('visibilitychange', back);
@@ -396,7 +401,8 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
   const addCategory = () => {
     const name = newCategory.trim().replace(/\s+/g, ' ').slice(0, 40);
     if (!catKey(name)) return;
-    if (catKey(name) === 'opiniao') { setCategoryNote('Opinião é só para colunistas.'); return; }
+    if (!isAdmin && catKey(name) === 'opiniao') { setCategoryNote('Opinião é só para colunistas'); return; }
+    if (!isAdmin && catKey(name) === 'editorial') { setCategoryNote('Editorial é só para o administrador'); return; }
     const existing = categoryLabels.find((k) => catKey(k) === catKey(name));
     if (!existing) {
       addedCategories.current.push(name);
@@ -413,11 +419,15 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
     const key = cat.toLowerCase();
     setFormData((prev) => {
       const current = prev.categories;
-      const next = current.some((c) => catKey(c) === catKey(cat)) ? current.filter((c) => catKey(c) !== catKey(cat)) : [...current, key];
+      // Opinião e Editorial ficam sozinhas: são a categoria principal do artigo, não um extra de uma notícia.
+      const next = current.some((c) => catKey(c) === catKey(cat)) ? current.filter((c) => catKey(c) !== catKey(cat)) : !isAdmin ? [...current, key] : isReserved(cat) ? [key] : [...current.filter((c) => !isReserved(c)), key];
       if (next.length === 0) return prev;
       return { ...prev, categories: next, category: next[0] };
     });
   };
+
+  // O administrador escolhe também Opinião e Editorial.
+  const labels = isAdmin ? [...categoryLabels, ...['Opinião', 'Editorial'].filter((n) => !categoryLabels.some((k) => catKey(k) === catKey(n)))] : categoryLabels;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -482,8 +492,8 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
           socialText = `\n\nRedes sociais: ✖ não foi possível partilhar (${e.message}). A notícia ficou publicada no site.`;
         }
       }
-      alert(`Notícia ${isEdit ? 'actualizada' : 'criada'} com sucesso!${result.warning ? `\n\n${result.warning}` : ''}${socialText}`);
-      router.push(isColumnist ? '/admin/meus-artigos' : '/admin/noticias');
+      alert(`${editorial ? `Editorial ${isEdit ? 'actualizado' : 'criado'}` : `Notícia ${isEdit ? 'actualizada' : 'criada'}`} com sucesso!${result.warning ? `\n\n${result.warning}` : ''}${socialText}`);
+      router.push(isColumnist ? '/admin/meus-artigos' : editorial ? '/admin/opiniao/editorial' : '/admin/noticias');
     } catch (err: any) {
       alert('Erro ao guardar: ' + err.message);
     } finally {
@@ -495,7 +505,7 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
     <div className="text-[#2c3338] w-full p-3 sm:p-6">
       <div className="flex items-center gap-2 mb-4">
         <h1 className="text-[20px] sm:text-[23px] font-normal text-[#1d2327]">
-          {isEdit ? 'Editar artigo' : 'Adicionar artigo'}
+          {editorial ? (isEdit ? 'Editar editorial' : 'Adicionar editorial') : isEdit ? 'Editar artigo' : 'Adicionar artigo'}
         </h1>
       </div>
 
@@ -604,7 +614,7 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
               <button
                 type="button"
                 disabled={loading}
-                onClick={() => router.push('/admin/noticias')}
+                onClick={() => router.push(editorial ? '/admin/opiniao/editorial' : '/admin/noticias')}
                 className="h-9 flex-1 px-1 bg-white border border-[#ccd0d4] text-[#50575e] text-[13px] font-medium rounded-[4px] hover:bg-[#f0f0f1] disabled:opacity-50"
               >
                 Cancelar
@@ -619,7 +629,6 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
               <div className={`p-3 space-y-2 text-[13px] ${collapsed.social ? 'hidden' : ''}`}>
                 <SocialNetworks
                   networks={social.networks}
-                  metricool={social.metricool}
                   picked={socialPick}
                   jaPublicada={['published', 'archived'].includes(currentStatus)}
                   onToggle={toggleSocial}
@@ -672,7 +681,7 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
               <div className="p-3 bg-white max-h-80 overflow-y-auto">
                 <div className="space-y-1.5">
                   {/* Categorias da notícia que não estão na lista (ex.: vindas da Base) também aparecem, já marcadas. */}
-                  {[...categoryLabels.filter((k) => catKey(k) !== 'opiniao' || formData.categories.some((c) => catKey(c) === 'opiniao')), ...formData.categories.filter((c) => !categoryLabels.some((k) => catKey(k) === catKey(c))).map((c) => c.charAt(0).toUpperCase() + c.slice(1))].map(cat => (
+                  {[...labels.filter((k) => isAdmin || !isReserved(k) || formData.categories.some((c) => catKey(c) === catKey(k))), ...formData.categories.filter((c) => !labels.some((k) => catKey(k) === catKey(c))).map((c) => c.charAt(0).toUpperCase() + c.slice(1))].map(cat => (
                     <label key={cat} className="flex items-start gap-2 cursor-pointer">
                       <input
                         type="checkbox"
@@ -764,7 +773,7 @@ export default function NewsForm({ initialData, isEdit = false }: NewsFormProps)
           <button
             type="submit"
             disabled={loading}
-            className="shrink-0 px-6 py-3 bg-[#00a651] text-white text-[15px] font-medium rounded-[4px] hover:bg-[#008f45] disabled:opacity-50"
+            className="shrink-0 px-6 py-3 bg-[#00a651] text-white text-[13px] leading-[1.40625rem] font-medium rounded-[4px] hover:bg-[#008f45] disabled:opacity-50"
           >
             {loading ? 'A guardar...' : accao}
           </button>
