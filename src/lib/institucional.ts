@@ -69,8 +69,8 @@ export function defaultInstitucional(): InstContent {
         { titulo: 'Produção de conteúdo', texto: 'Entrevistas exclusivas, artigos aprofundados e reportagens multimédia (texto, fotografia e vídeo)', ligacao: CONTACTOS },
         { titulo: 'Cobertura integral', texto: 'Dias de campo, feiras, seminários, projectos, lançamentos de produtos e outros eventos', ligacao: CONTACTOS },
         { titulo: 'Promoção digital', texto: 'Através do nosso site, newsletter e redes sociais', ligacao: CONTACTOS },
-        { titulo: 'Espaços publicitários', texto: 'Dedicados nas nossas plataformas online', ligacao: '/espacos-de-publicidade' },
-        { titulo: 'Dossiês temáticos', texto: 'Sobre áreas estratégicas do sector', ligacao: CONTACTOS },
+        { titulo: 'Espaços publicitários', texto: 'Espaços dedicados nas nossas plataformas online para dar visibilidade à sua instituição', ligacao: '/espacos-de-publicidade' },
+        { titulo: 'Dossiês temáticos', texto: 'Sobre áreas estratégicas do sector, com informação aprofundada para apoiar decisões', ligacao: CONTACTOS },
       ],
     },
     quemSomos: {

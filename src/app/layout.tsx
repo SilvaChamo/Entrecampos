@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import "./globals.css";
 import RevealOnView from "@/components/Expnews/RevealOnView";
 import HitTracker from "@/components/Site/HitTracker";
-import ProtecaoSite from "@/components/Site/ProtecaoSite";
 
 import { AuthProvider } from "@/context/AuthContext";
 import { getCategoryColors } from "@/lib/category-colors";
@@ -40,7 +39,6 @@ export default async function RootLayout({
         <AuthProvider>
           <RevealOnView />
           <HitTracker />
-          <ProtecaoSite />
           {children}
         </AuthProvider>
       </body>

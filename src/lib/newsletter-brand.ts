@@ -12,8 +12,8 @@ export const BRAND = {
   /** Redes sociais do rodapé do e-mail; `icon` é o ficheiro em /images/social. */
   social: [
     { key: 'whatsapp', label: 'WhatsApp', url: 'https://wa.me/258825288318' },
-    { key: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/j.entrecampos.co.mz' },
-    { key: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/entrecampos.co.mz/' },
+    { key: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/entrecamposblog' },
+    { key: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/entrecamposblog/' },
     { key: 'linkedin', label: 'LinkedIn', url: 'https://www.linkedin.com/company/65832996/' },
   ],
 };

@@ -98,7 +98,7 @@ function ServiceCard({ color, Icon, title, text, href }: { color: [string, strin
             <Icon className="h-7 w-7" style={{ color: color[0] }} strokeWidth={1.5} />
           </span>
           <h3 className="serif mt-4 whitespace-nowrap text-base font-extrabold uppercase leading-tight text-gray-900">{title}</h3>
-          <p className="mt-1 min-h-[calc(3*1.375em)] text-xs leading-snug text-gray-500 sm:text-[13px] lg:text-sm">{text}</p>
+          <p className="mt-1 min-h-[calc(3*1.375em)] text-[11px] leading-snug text-gray-500">{text}</p>
         </div>
       </div>
     </Anchor>

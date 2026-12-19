@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { CalendarCheck, Facebook } from 'lucide-react';
 import { getAllPosts, longDatePt } from '@/lib/news-data';
 
-export const FACEBOOK_URL = 'https://www.facebook.com/entrecampos.co.mz/';
+export const FACEBOOK_URL = 'https://www.facebook.com/entrecamposblog/';
 const AD_IMAGE = 'https://entrecamposblog.com/wp-content/uploads/2023/08/FRETINEGOCIOS-scaled-1.jpg';
 
 /** Fundo cinzento e coluna central, como no site online. */

@@ -577,6 +577,15 @@ body {
   .ec-admin [role="tab"] { font-size: 16px !important; }
 }
 
+/* Letra dos botões do painel: 13px em todos, sem mudar a altura. Os de letra mais pequena mantêm-se. */
+.ec-admin :is(button, a[class*="py-"]).text-sm,
+.ec-admin :is(button, a):is([class~="h-8"], [class~="h-9"], [class~="h-10"]):not([class*="text-[1"]):not(.text-xs) { font-size: 13px !important; }
+.ec-admin :is(button, a[class*="py-"]).text-sm { line-height: 1.25rem; }
+@media (min-width: 1900px) {
+  .ec-admin :is(button, a[class*="py-"]).text-sm,
+  .ec-admin :is(button, a):is([class~="h-8"], [class~="h-9"], [class~="h-10"]):not([class*="text-[1"]):not(.text-xs) { font-size: 15px !important; }
+}
+
 /* Margens e espaços uniformes nas páginas do painel.
    Computador: 24px à volta. Telemóvel: 12px à volta e 12px entre secções; as caixas nunca tocam nas laterais do ecrã.
    Os títulos encolhem com a largura do ecrã. */
