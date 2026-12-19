@@ -8,7 +8,8 @@ import HomesMenu from "@/components/Home/HomesMenu";
 import PasswordInput from "@/components/PasswordInput";
 import { HOME_PAGES } from "@/lib/home-pages";
 
-const HeaderOld: React.FC = () => {
+/** `menu`: botão da barra lateral, quando o cabeçalho está dentro dela (Home wp). */
+const HeaderOld: React.FC<{ menu?: React.ReactNode }> = ({ menu }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -70,15 +71,16 @@ const HeaderOld: React.FC = () => {
     <header>
       {/* LINHA 1: Endereço, Email e Redes Sociais */}
       <div className="bg-black text-white py-2 px-4">
-        <div className="container mx-auto flex items-center justify-between text-sm">
-          <div className="flex items-center gap-4">
+        <div className="container mx-auto flex flex-wrap items-center justify-center gap-2 text-sm sm:justify-between">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            {menu && <span className="[&>button]:text-white">{menu}</span>}
             <span className="flex items-center gap-2">
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
               </svg>
               Av.Karl Marx nº 177
             </span>
-            <span className="text-green-500">|</span>
+            <span className="text-green-500 max-sm:hidden">|</span>
             <span className="flex items-center gap-2">
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
@@ -125,7 +127,7 @@ const HeaderOld: React.FC = () => {
       <div
         className="relative py-4"
         style={{
-          backgroundImage: "url(https://entrecamposblog.com/wp-content/uploads/2021/06/bgg-01.jpg)",
+          backgroundImage: "url(/home-wp/wp-content/uploads/2021/06/bgg-01.jpg)",
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
@@ -145,21 +147,21 @@ const HeaderOld: React.FC = () => {
       </div>
 
       {/* LINHA 3: Botões, Busca e Login */}
-      <div className={`py-5 transition-all duration-300 ${isScrolled ? 'fixed top-0 left-0 right-0 z-50 shadow-lg' : ''}`} style={{ backgroundColor: "#2c3338" }}>
+      <div className={`py-5 transition-all duration-300 ${isScrolled ? 'fixed top-0 left-0 right-0 z-30 shadow-lg lg:group-data-[open=false]/frame:left-16 lg:group-data-[open=true]/frame:left-[220px]' : ''}`} style={{ backgroundColor: "#2c3338" }}>
         <div className="container mx-auto px-4">
-          <div className="flex items-center justify-center gap-4">
-            <Link href="/admin/noticias/nova" className="border border-white text-white px-6 py-2 rounded-full text-sm hover:bg-white hover:text-gray-800 transition-colors">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:flex-nowrap">
+            <Link href="/admin/noticias/nova" className="flex h-10 shrink-0 items-center border border-white text-white px-6 py-2 rounded-full text-sm hover:bg-white hover:text-gray-800 transition-colors">
               Publicar artigo
             </Link>
 
-            <form action="/noticias" method="get" className="flex" style={{ width: '550px', height: '40px' }}>
+            <form action="/noticias" method="get" className="flex" style={{ width: '550px', maxWidth: '100%', height: '40px' }}>
               <input
                 type="text"
                 name="q"
                 placeholder="Pesquisar..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1 px-4 text-gray-800 focus:outline-none rounded-l-full text-sm"
+                className="min-w-0 flex-1 bg-white px-4 text-gray-800 focus:outline-none rounded-l-full text-sm"
               />
               <button type="submit" className="bg-red-600 text-white px-6 rounded-r-full font-semibold hover:bg-red-700 transition-colors text-sm">
                 Pesquisar
@@ -183,7 +185,7 @@ const HeaderOld: React.FC = () => {
                   setOffCanvasMode('login');
                   setOffCanvasOpen(true);
                 }} 
-                className="border border-white text-white px-[30px] py-2 rounded-full text-sm hover:bg-white hover:text-gray-800 transition-colors"
+                className="h-10 border border-white text-white px-[30px] rounded-full text-sm hover:bg-white hover:text-gray-800 transition-colors"
               >
                 Entrar
               </button>
@@ -193,11 +195,11 @@ const HeaderOld: React.FC = () => {
       </div>
 
       {/* LINHA 4: Navegação Principal */}
-      <nav className={`text-white transition-all duration-300 ${isScrolled ? 'fixed top-16 left-0 right-0 z-50 shadow-lg' : ''}`} style={{ backgroundColor: "#1a3d0c" }}>
+      <nav className={`text-white transition-all duration-300 ${isScrolled ? 'fixed top-16 left-0 right-0 z-30 shadow-lg lg:group-data-[open=false]/frame:left-16 lg:group-data-[open=true]/frame:left-[220px]' : ''}`} style={{ backgroundColor: "#1a3d0c" }}>
         <div className="h-[1px]" style={{ backgroundColor: "#32d932" }}></div>
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between">
-            <div className="hidden md:flex items-center space-x-1">
+            <div className="hidden lg:flex items-center space-x-1 whitespace-nowrap">
               {navItems.map((item) => {
                 const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
                 if (item.name === 'Início') {
@@ -206,7 +208,7 @@ const HeaderOld: React.FC = () => {
                       key={item.name}
                       label={item.name}
                       href={item.href}
-                      triggerClassName={`px-4 py-3 text-sm font-medium transition-colors ${
+                      triggerClassName={`px-2 py-3 text-sm font-medium transition-colors xl:px-4 ${
                         HOME_PAGES.some((h) => h.href === pathname) ? 'bg-red-600 text-white font-bold' : 'text-green-100 hover:text-white'
                       }`}
                     />
@@ -216,7 +218,7 @@ const HeaderOld: React.FC = () => {
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={`px-4 py-3 text-sm font-medium transition-colors ${
+                    className={`px-2 py-3 text-sm font-medium transition-colors xl:px-4 ${
                       isActive
                         ? 'bg-red-600 text-white font-bold'
                         : 'text-green-100 hover:text-white'

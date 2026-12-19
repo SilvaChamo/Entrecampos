@@ -77,6 +77,7 @@ export default function AdminSelect({ value, onChange, className = '', disabled,
         aria-expanded={open}
         aria-label={rest['aria-label']}
         onClick={() => setOpen((o) => !o)}
+        style={{ paddingRight: 12 }} // regra: a seta nunca encosta à linha direita do campo (mínimo 12 px)
         className={`flex w-full items-center justify-between gap-2 border border-[#ccd0d4] bg-white text-left outline-none focus:border-[#00a651] disabled:opacity-60 ${HAS_SIZE.test(btnClass) ? '' : 'text-[13px]'} ${btnClass}`}
       >
         <span className="truncate">{current?.label ?? ''}</span>

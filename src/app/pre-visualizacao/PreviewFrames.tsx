@@ -131,12 +131,14 @@ export default function PreviewFrames() {
   const phoneH = Math.min(812, size.h - BEZEL * 2);
   const phoneScale = Math.min(1, (size.h - BEZEL * 2) / 812);
   const ctl = 'h-9 border border-[#ccd0d4] bg-white px-3 text-[13px] rounded-[3px]';
+  // Seta própria a 10 px da margem direita (regra dos selectores: nunca encostada à linha do campo)
+  const SELECT_ARROW = { background: `#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d2327' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 16px` };
 
   return (
     <div className="flex h-screen flex-col bg-[#e8eaec] text-[#2c3338]">
       <div className="flex flex-wrap items-center gap-2 border-b border-[#ccd0d4] bg-white px-3 py-2">
         <button onClick={() => step(-1)} className={`${ctl} hover:text-[#00a651]`} aria-label="Página anterior">‹</button>
-        <select value={ALL.some((p) => p.path === path) ? path : ''} onChange={(e) => e.target.value && go(e.target.value)} className={`${ctl} min-w-0 max-w-[220px]`}>
+        <select value={ALL.some((p) => p.path === path) ? path : ''} onChange={(e) => e.target.value && go(e.target.value)} className={`${ctl} min-w-0 max-w-[220px] appearance-none pr-9`} style={SELECT_ARROW}>
           <option value="">Outra página</option>
           {GROUPS.map((g) => (
             <optgroup key={g.label} label={g.label}>

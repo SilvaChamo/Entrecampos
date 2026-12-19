@@ -4,6 +4,8 @@ import { Facebook, Instagram, Search, Twitter, Youtube } from 'lucide-react';
 import HeroSlider from '@/components/Home/HeroSlider';
 import TopInfo from '@/components/Home/TopInfo';
 import HomesMenu from '@/components/Home/HomesMenu';
+import ExpShell from '@/components/Expnews/Shell';
+import { MenuToggle } from '@/components/Expnews/ExpFrame';
 import styles from '@/components/Home/home.module.css';
 import { getHomePosts, type HomePost } from '@/lib/home-news';
 
@@ -94,7 +96,7 @@ export default async function HomePage() {
 
   const cursor = { i: 0 };
   const hero = takeFrom(posts, cursor, 4);
-  const heroSide = takeFrom(posts, cursor, 4);
+  const heroSide = takeFrom(posts, cursor, 6);
   const ticker = takeFrom(posts, cursor, 4);
   const world = takeFrom(posts, cursor, 4);
   const popular = takeFrom(posts, cursor, 5);
@@ -102,11 +104,13 @@ export default async function HomePage() {
   const latest = takeFrom(posts, cursor, 3);
 
   return (
+    <ExpShell bare>
     <div className={`${montserrat.variable} ${styles.root}`}>
-      <div className="mx-auto max-w-[1170px] px-4 sm:px-6">
+      <div className="mx-auto max-w-[1312px] px-4">
         {/* Topo: data / logótipo / redes */}
         <header className="flex flex-wrap items-center justify-between gap-3 py-5">
-          <div className="order-2 w-1/2 sm:order-1 sm:w-auto sm:flex-1">
+          <div className="order-2 flex w-full items-center sm:order-1 sm:w-auto sm:flex-1">
+            <MenuToggle />
             <TopInfo />
           </div>
           <Link href="/iniciar" className="order-1 flex w-full justify-center sm:order-2 sm:w-auto">
@@ -145,13 +149,13 @@ export default async function HomePage() {
         {/* Destaque + lista lateral */}
         <section className="mt-5 grid gap-6 lg:grid-cols-[1.55fr_1fr]">
           <HeroSlider posts={hero} />
-          <div className="flex flex-col justify-between gap-4">
+          <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
             {heroSide.map((p, i) => (
-              <Link key={p.slug} href={`/noticias/${p.slug}`} className="group block border-b border-gray-100 pb-3 last:border-0">
+              <Link key={p.slug} href={`/noticias/${p.slug}`} className="group block border-b border-gray-100 pb-3">
                 <span className={`text-[9px] font-bold uppercase ${CATEGORY_COLORS[i % CATEGORY_COLORS.length]}`}>
                   {p.category}
                 </span>
-                <h4 className="mt-1 line-clamp-2 text-[12px] font-bold leading-snug group-hover:text-[#2bb673]">
+                <h4 className="mt-1 line-clamp-3 text-[12px] font-bold leading-snug group-hover:text-[#2bb673]">
                   {p.title}
                 </h4>
               </Link>
@@ -303,6 +307,7 @@ export default async function HomePage() {
         </footer>
       </div>
     </div>
+    </ExpShell>
   );
 }
 

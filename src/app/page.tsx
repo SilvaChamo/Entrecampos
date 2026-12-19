@@ -24,7 +24,11 @@ import VerticalLoop from '@/components/Expnews/VerticalLoop';
 import HomeAd from '@/components/Expnews/HomeAd';
 import HeroList from '@/components/Expnews/HeroList';
 import HeroCarousel from '@/components/Expnews/HeroCarousel';
-import { FEATURED_SLIDES, categoryLabel, getFeatured, getHomePosts, type Post } from '@/lib/news-data';
+import EmblaSlides from '@/components/Expnews/EmblaSlides';
+import Columnists from '@/components/Expnews/Columnists';
+import { getColumnists } from '@/lib/columnists';
+import { columnistCards, isOpinionCategory } from '@/lib/columnist-utils';
+import { FEATURED_SLIDES, categoryLabel, getAllPosts, getFeatured, getHomePosts, type Post } from '@/lib/news-data';
 
 export const metadata = {
   title: 'EntreCAMPOS — Jornal',
@@ -111,10 +115,13 @@ function Overlay({
   );
 }
 
+// O Editorial é a voz do jornal: entra na secção Colunistas como um card próprio, com o símbolo do site.
+const EDITORIAL_CARD = { id: 'editorial', nome: 'Editorial', handle: '', foto: '/icon.png', autor: '', facebook: '', instagram: '', linkedin: '', x: '' };
+
 export default async function HomePrincipal() {
-  const [featured, { posts: homePosts }, suggestSlugs, layout, cats, options] = await Promise.all([getFeatured(), getHomePosts(), getSuggestionSlugs(), getHomeLayout(), getHomeCategories(), getHomeOptions()]);
-  // Artigos de opinião (muitos sem foto) não se misturam com as notícias da home: só aparecem na categoria Opinião.
-  const notOpinion = (p: Post) => p.categorySlug !== 'opiniao' && !p.extraCategories.some((c) => c.slug === 'opiniao');
+  const [featured, { posts: homePosts }, suggestSlugs, layout, cats, options, columnists, { posts: allPosts }] = await Promise.all([getFeatured(), getHomePosts(), getSuggestionSlugs(), getHomeLayout(), getHomeCategories(), getHomeOptions(), getColumnists(), getAllPosts()]);
+  // Artigos de opinião (muitos sem foto) não se misturam com as notícias da home: só aparecem (com o Editorial) na secção Colunistas e nas suas categorias.
+  const notOpinion = (p: Post) => !isOpinionCategory(p.categorySlug) && !p.extraCategories.some((c) => isOpinionCategory(c.slug));
   const slides = featured.filter(notOpinion);
   const posts = homePosts.filter(notOpinion);
   // Cada slide (e cada cópia) mostra os destaques do site ou, se no painel se escolheu uma categoria, as notícias mais recentes dela com imagem.
@@ -290,6 +297,13 @@ export default async function HomePrincipal() {
     sugestoes: (
             <ReadingSuggestions posts={suggestions} />
     ),
+    colunistas: (
+            <Columnists items={columnistCards(columnists, process.env.NODE_ENV !== 'development' ? allPosts : [...allPosts,
+              // EXEMPLO só no computador local, para aprovar o desenho do card: retirar antes de gravar.
+              { slug: allPosts[0].slug, title: 'Exemplo de editorial: a campanha agrícola começa nos campos de quem produz', excerpt: 'Texto de exemplo para ver o desenho do card, com o resumo do artigo em duas linhas', date: '9999', author: '', categorySlug: 'editorial', extraCategories: [] } as unknown as Post,
+              { slug: allPosts[0].slug, title: 'Exemplo de opinião: sem estradas rurais a colheita não chega ao mercado', excerpt: 'Texto de exemplo para ver o desenho do card, com o resumo do artigo em duas linhas', date: '9999', author: columnists[0]?.autor ?? '', categorySlug: 'opiniao', extraCategories: [] } as unknown as Post,
+            ], EDITORIAL_CARD)} />
+    ),
   };
   // Secções com categoria e opções próprias (as originais e as cópias feitas no painel): `id` é o da secção ou o da cópia.
   // O destaque são três peças independentes (slide, cards, lista): cada uma pode ser copiada e posta onde se quiser.
@@ -307,7 +321,7 @@ export default async function HomePrincipal() {
   };
   const listNode = (id: string, className: string) => <HeroList posts={heroList(catAt(id, 'herolista'))} label={categoryLabel(catAt(id, 'herolista'))} className={className} />;
   const slideNode = (id: string, className: string) =>
-    isCarousel(id) ? <HeroCarousel posts={slidesOf(id)} fullWidth={heroStyleOf(options, id) === 'carrossel'} /> : <ExpSlider posts={slidesOf(id)} className={className} />;
+    heroStyleOf(options, id).startsWith('embla-') ? <EmblaSlides posts={slidesOf(id)} variant={heroStyleOf(options, id).replace('embla-', '') as 'deslizar' | 'miniaturas' | 'multiplo'} /> : isCarousel(id) ? <HeroCarousel posts={slidesOf(id)} fullWidth={heroStyleOf(options, id) === 'carrossel'} /> : <ExpSlider posts={slidesOf(id)} className={className} />;
   const factories: Record<string, (id: string, zone?: HomeZone) => React.ReactNode> = {
     destaque: (id) => slideNode(id, 'h-[360px] md:h-[462px]'),
     'destaque-card1': (id) => <SideSlides items={[cardItem(id)]} className="h-[225px]" />,

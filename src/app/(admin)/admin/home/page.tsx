@@ -317,6 +317,12 @@ export default function HomeSeccoesPage() {
     return SECTION_LAYOUTS.filter((l) => sets.length === 0 || sets.every((set) => set.includes(l.id)));
   })();
 
+  const pickedAllSlides = picked.length > 0 && picked.every((x) => baseId(x) === 'destaque');
+  const pickedHero = (() => {
+    const found = picked.filter((x) => baseId(x) === 'destaque').map(heroModeOf);
+    return found.length > 0 && found.every((m) => m === found[0]) ? found[0] : '';
+  })();
+
   /** Muda o layout de todas as secções marcadas que o aceitam (as outras ficam como estão). */
   const setLayoutMany = (layout: SectionLayout) =>
     edit((cur) => {
@@ -531,12 +537,21 @@ export default function HomeSeccoesPage() {
                         <option key={zid} value={zid}>{zoneOf(zid, draft.options.bands).label}</option>
                       ))}
                     </AdminSelect>
-                    <AdminSelect aria-label="Layout das marcadas" value={pickedLayout} onChange={(e) => e.target.value && setLayoutMany(e.target.value as SectionLayout)} className={`${field} sm:w-[280px]`}>
+                    {pickedAllSlides ? (
+                      <AdminSelect aria-label="Tipo de slide das marcadas" value={pickedHero} onChange={(e) => e.target.value && picked.filter((x) => baseId(x) === 'destaque').forEach((x) => setHeroModeOf(x, e.target.value))} className={`${field} sm:w-[340px]`}>
+                        {pickedHero === '' && <option value="">Tipo de slide…</option>}
+                        {HERO_STYLE_OPTIONS.map((o) => (
+                          <option key={o.id} value={o.id}>{o.label}</option>
+                        ))}
+                      </AdminSelect>
+                    ) : (
+                      <AdminSelect aria-label="Layout das marcadas" value={pickedLayout} onChange={(e) => e.target.value && setLayoutMany(e.target.value as SectionLayout)} className={`${field} sm:w-[280px]`}>
                       <option value="">Layout…</option>
                       {pickedLayoutOptions.map((l) => (
                         <option key={l.id} value={l.id}>{l.label}</option>
                       ))}
                     </AdminSelect>
+                    )}
                     {/* Ligar/desligar no site e apagar a cópia: valem para todas as marcadas */}
                     <button
                       type="button"
@@ -585,6 +600,9 @@ export default function HomeSeccoesPage() {
                             <option value="lista">Slide e lista ao lado (com slide para cima)</option>
                             <option value="carrossel">Carrossel na largura da página</option>
                             <option value="carrossel-conteudo">Carrossel na largura do conteúdo</option>
+                            <option value="embla-deslizar">Deslizar (um por vez)</option>
+                            <option value="embla-miniaturas">Deslizar com miniaturas</option>
+                            <option value="embla-multiplo">Vários por vista</option>
                           </AdminSelect>
                         </div>
                         {['cards', 'lista'].includes(heroModeOf(id)) && (
@@ -596,7 +614,6 @@ export default function HomeSeccoesPage() {
                             </AdminSelect>
                           </div>
                         )}
-                        <p className="text-[12px] text-gray-500">Cada slide, e cada cópia, tem o seu estilo, a sua disposição e a sua categoria. Com cards ou lista, o slide junta-se aos que vêm logo a seguir; «Só o slide» fica sozinho onde o puser.</p>
                       </div>
                     )}
                     {baseId(id) !== 'destaque' && (
@@ -839,6 +856,17 @@ function SectionOptions({ id, settings, onChange }: { id: string; settings: Sect
 }
 
 /** Selector(es) de categoria de uma secção. Secções com várias categorias mostram-nas em etiquetas que se podem retirar, e o selector junta outra. */
+const HERO_STYLE_OPTIONS: { id: string; label: string }[] = [
+  { id: 'slide', label: 'Só o slide (sem cards nem lista ao lado)' },
+  { id: 'cards', label: 'Slide e dois cards ao lado' },
+  { id: 'lista', label: 'Slide e lista ao lado (com slide para cima)' },
+  { id: 'carrossel', label: 'Carrossel na largura da página' },
+  { id: 'carrossel-conteudo', label: 'Carrossel na largura do conteúdo' },
+  { id: 'embla-deslizar', label: 'Deslizar (um por vez)' },
+  { id: 'embla-miniaturas', label: 'Deslizar com miniaturas' },
+  { id: 'embla-multiplo', label: 'Vários por vista' },
+];
+
 function CategoryControl({ section, categories, options, onChange, bare = false, label }: { section: string; categories: HomeCategories; options: CategoryOption[]; onChange: (key: string, list: string[]) => void; bare?: boolean; label?: string }) {
     // O destaque mostra os selectores do estilo escolhido: dois cards ou a lista.
   const activeSlots = HOME_CATEGORY_SLOTS.filter((s) => !s.key.startsWith('hero') && s.key !== 'slide'); // as do destaque podem repetir categorias
