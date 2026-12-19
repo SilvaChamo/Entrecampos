@@ -172,7 +172,7 @@ export default function ExpShell({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/images/logo.png" alt="EntreCAMPOS" className="mb-5 -ml-[13px] h-14 w-auto" />
               <p className="text-[13px] leading-6">
-                O EntreCAMPOS é um jornal digital dedicado à agricultura sustentável, ao agro-negócio, ao ambiente e à vida das comunidades rurais em Moçambique.
+                O EntreCAMPOS é um jornal digital dedicado à agricultura sustentável, ao agro-negócio, ao ambiente e à vida das comunidades rurais em Moçambique
               </p>
               <div className="mt-5 flex items-center gap-6">
                 <Link href="/pagina/inicio" className="text-[12px] font-bold uppercase tracking-wider text-white hover:text-[#d6101c]">
@@ -212,7 +212,7 @@ export default function ExpShell({
             <div>
               <h4 className={footTitle}>Newsletter</h4>
               <p className="text-[13px] leading-6">
-                Receba as melhores notícias do sector agrário em Moçambique directamente no seu e-mail. Deixe o seu endereço e entraremos em contacto.
+                Receba as melhores notícias do sector agrário em Moçambique directamente no seu e-mail. Deixe o seu endereço e entraremos em contacto
               </p>
               <div className="[&_form]:mx-0 [&_form]:mt-3 [&_form]:max-w-none [&_form>div:nth-child(2)]:mb-[30px] [&_form>div:nth-child(2)]:mt-1 [&_input]:py-2 [&_input]:text-[13px] [&_button]:px-6 [&_p]:mt-1 [&_p]:leading-5">
                 <NewsletterForm />
