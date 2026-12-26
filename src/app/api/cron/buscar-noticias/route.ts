@@ -34,10 +34,16 @@ export async function GET(req: NextRequest) {
   try {
     const supabase = db();
     // Tudo o que já existe, em qualquer estado (também lixo e arquivo): o que foi apagado ou recusado não volta.
-    const { data: existing, error: readError } = await supabase.from('news').select('slug,title').eq('site_id', SITE_ID);
-    if (readError) throw new Error(readError.message);
-    const knownSlugs = new Set((existing ?? []).map((r) => String(r.slug)));
-    const knownTitles = new Set((existing ?? []).map((r) => norm(String(r.title ?? ''))));
+    // Por páginas: a base devolve no máximo 1000 linhas de cada vez
+    const existing: { slug: unknown; title: unknown }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error: readError } = await supabase.from('news').select('slug,title').eq('site_id', SITE_ID).order('id').range(from, from + 999);
+      if (readError) throw new Error(readError.message);
+      existing.push(...(data ?? []));
+      if ((data?.length ?? 0) < 1000) break;
+    }
+    const knownSlugs = new Set(existing.map((r) => String(r.slug)));
+    const knownTitles = new Set(existing.map((r) => norm(String(r.title ?? ''))));
 
     const cutoff = Date.now() - MAX_AGE_HOURS * 3600 * 1000;
     const candidates: Record<string, unknown>[] = [];
