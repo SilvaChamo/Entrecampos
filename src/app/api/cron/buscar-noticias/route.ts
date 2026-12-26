@@ -33,6 +33,12 @@ export async function GET(req: NextRequest) {
 
   try {
     const supabase = db();
+    // Pendentes do robô que ninguém reviu em 3 dias são eliminadas (só as dele: levam a linha «Fonte»)
+    if (!dry) {
+      const { error } = await supabase.from('news').delete().eq('site_id', SITE_ID).eq('status', 'pending')
+        .like('content', '%<p>Fonte: <a%').lt('created_at', new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString());
+      if (error) console.error('[buscar-noticias] limpeza das pendentes falhou:', error.message);
+    }
     // Tudo o que já existe, em qualquer estado (também lixo e arquivo): o que foi apagado ou recusado não volta.
     // Por páginas: a base devolve no máximo 1000 linhas de cada vez
     const existing: { slug: unknown; title: unknown }[] = [];
