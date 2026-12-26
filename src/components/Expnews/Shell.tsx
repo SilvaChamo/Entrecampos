@@ -222,7 +222,7 @@ export default function ExpShell({
           <div className="relative border-t border-white/10">
             <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-3 py-3 text-[10px] text-gray-500">
               <span>
-                © {new Date().getFullYear()} EntreCAMPOS. Agricultura Sustentável em Moçambique.
+                © {new Date().getFullYear()} EntreCAMPOS. Agricultura Sustentável em Moçambique
               </span>
               <nav aria-label="Links de apoio" className="flex flex-wrap items-center gap-x-5 gap-y-1 font-bold uppercase tracking-wider">
                 <Link href="/pagina/contactos" className="hover:text-white">Contactos</Link>

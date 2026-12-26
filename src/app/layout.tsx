@@ -11,7 +11,7 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://entrecamposblog.c
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: 'EntreCAMPOS', template: '%s | EntreCAMPOS' },
-  description: 'EntreCAMPOS: notícias de agricultura, sector agrário, ambiente e comunidade em Moçambique.',
+  description: 'EntreCAMPOS: notícias de agricultura, sector agrário, ambiente e comunidade em Moçambique',
   openGraph: { type: 'website', locale: 'pt_PT', siteName: 'EntreCAMPOS', url: SITE_URL, images: ['/images/logo.png'] },
   twitter: { card: 'summary_large_image' },
 };
