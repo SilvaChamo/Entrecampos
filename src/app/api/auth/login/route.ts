@@ -3,7 +3,7 @@ import { cookieOptions, SESSION_COOKIE, signSession } from '@/lib/local-session'
 import { mapRole, translateAuthError } from '@/lib/auth';
 import { verifyBootstrapAdmin } from '@/lib/bootstrap-admin';
 import { clearAttempts, tooManyAttempts } from '@/lib/rate-limit';
-import { effectiveRole, findSiteEmailByLogin, normalizeLogin, siteAccess } from '@/lib/site-accounts';
+import { eContaDoSite, effectiveRole, findSiteEmailByLogin, MSG_OUTRO_SITE, normalizeLogin, siteAccess } from '@/lib/site-accounts';
 import { serverDb } from '@/lib/antispam';
 
 // A mesma resposta quando a conta não existe, o nome é de várias contas ou a senha está errada.
@@ -87,6 +87,10 @@ export async function POST(req: NextRequest) {
     // Papel e aceitação vêm de app_metadata: só o painel/servidor (chave de serviço) os pode escrever.
     // user_metadata é editável pelo próprio utilizador e NUNCA decide permissões.
     // O Supabase Auth é partilhado com outros sites: só entram as contas deste (app_metadata.entrecampos) e já aceites.
+    // A sessão do Supabase não se guarda aqui (persistSession: false), por isso recusar basta.
+    if (!eContaDoSite(data.user)) {
+      return NextResponse.json({ error: MSG_OUTRO_SITE }, { status: 403 });
+    }
     const access = siteAccess(data.user);
     const meta = data.user.user_metadata || {};
     if (!access) {

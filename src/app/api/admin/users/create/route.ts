@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
       password,
       email_confirm: true,
       // app_metadata só é escrito por aqui (chave de serviço): decide o papel e a aceitação.
-      app_metadata: { entrecampos: { role: roleLabel, approved: true, ...(alsoColumnist ? { colunista: true } : {}), ...(alsoEditor ? { editor: true } : {}), via: 'servidor' } },
+      app_metadata: { sites: ['entrecampos'], entrecampos: { role: roleLabel, approved: true, ...(alsoColumnist ? { colunista: true } : {}), ...(alsoEditor ? { editor: true } : {}), via: 'servidor' } },
       user_metadata: {
         app: 'entrecampos',
         username,
@@ -47,7 +47,6 @@ export async function POST(req: NextRequest) {
         last_name: lastName,
         alcunha: alcunha || '',
         displayNameType: displayNameType || 'full_name',
-        role: roleLabel,
         website,
         avatar_url: avatarUrl,
         telefone: telefone || '',

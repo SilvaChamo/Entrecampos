@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { cookieOptions, SESSION_COOKIE, signSession } from '@/lib/local-session';
 import { mapRole } from '@/lib/auth';
 import { serverDb } from '@/lib/antispam';
-import { siteAccess, withSiteAccess, effectiveRole, findUserByEmail } from '@/lib/site-accounts';
+import { contaDeOutroSite, siteAccess, withSiteAccess, effectiveRole, findUserByEmail } from '@/lib/site-accounts';
 import { googleRedirectUri } from '@/lib/google-oauth';
 
 const fail = (req: NextRequest, code: string) => {
@@ -48,12 +48,14 @@ export async function GET(req: NextRequest) {
         email,
         email_confirm: true,
         user_metadata: { full_name: info.name, avatar_url: info.picture },
-        app_metadata: { entrecampos: { role: 'Subscritor', approved: true } },
+        app_metadata: { sites: ['entrecampos'], entrecampos: { role: 'Subscritor', approved: true } },
       });
       if (error || !data.user) return fail(req, 'google');
       user = data.user;
     }
 
+    // Conta criada noutro site: aqui não abre (nem se adopta).
+    if (contaDeOutroSite(user)) return fail(req, 'suspensa');
     let access = siteAccess(user);
     if (!access) {
       const { data, error } = await db.auth.admin.updateUserById(user.id, {

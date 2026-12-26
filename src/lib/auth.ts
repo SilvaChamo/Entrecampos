@@ -1,4 +1,5 @@
 import type { User as SupabaseUser } from '@supabase/supabase-js';
+import { effectiveRole, siteAccess } from '@/lib/site-accounts';
 
 export type UserRole = 'admin' | 'editor' | 'contribuidor' | 'guest';
 
@@ -12,7 +13,7 @@ export interface AppUser {
   colunista?: boolean;
 }
 
-/** Maps Supabase user_metadata.role (and similar labels) to app roles. */
+/** Maps role labels (Administrador, Editor…) to app roles. The label must come from app_metadata, never user_metadata (the user edits it). */
 export function mapRole(metaRole?: string | null): UserRole {
   const r = (metaRole || '').toLowerCase().trim();
   if (r === 'administrador' || r === 'admin') return 'admin';
@@ -31,11 +32,12 @@ export function mapSupabaseUser(user: SupabaseUser): AppUser {
     user.email?.split('@')[0] ||
     'Utilizador';
 
+  const access = siteAccess(user);
   return {
     id: user.id,
     name,
     email: user.email || '',
-    role: mapRole(meta.role),
+    role: access?.approved ? mapRole(effectiveRole(access)) : 'guest',
     avatarUrl: meta.avatar_url || undefined,
   };
 }

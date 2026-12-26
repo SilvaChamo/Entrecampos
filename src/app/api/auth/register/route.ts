@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cleanText, guardForm, isEmail, serverDb } from '@/lib/antispam';
-import { roleToMetadata, translateAuthError } from '@/lib/auth';
+import { translateAuthError } from '@/lib/auth';
 
 /** Registo de conta: passa pelas protecções anti-spam no servidor antes de chegar ao Supabase Auth. */
 export async function POST(req: NextRequest) {
@@ -14,7 +14,6 @@ export async function POST(req: NextRequest) {
     const password = String(body.password || '');
     // Registo livre: toda a conta nova é de visitante e entra logo (painel de visitante). Só o administrador
     // dá outros papéis, depois, no painel de utilizadores.
-    const role = roleToMetadata('guest');
 
     if (!name || !isEmail(email) || password.length < 6 || password.length > 128) {
       return NextResponse.json({ error: 'Preencha o nome, um e-mail válido e uma senha com pelo menos 6 caracteres.' }, { status: 400 });
@@ -26,8 +25,9 @@ export async function POST(req: NextRequest) {
       email,
       password,
       email_confirm: true,
-      app_metadata: { entrecampos: { role: 'Subscritor', approved: true, via: 'servidor' } },
-      user_metadata: { app: 'entrecampos', full_name: name, username: email.split('@')[0], role },
+      // `sites`: a conta só abre neste site. O papel vive só em app_metadata, nunca em user_metadata (o utilizador edita-o).
+      app_metadata: { sites: ['entrecampos'], entrecampos: { role: 'Subscritor', approved: true, via: 'servidor' } },
+      user_metadata: { app: 'entrecampos', full_name: name, username: email.split('@')[0] },
     });
     // Resposta igual com ou sem erro de "e-mail já existe": não revela que e-mails estão registados (a base é partilhada).
     if (error && !/already|registered|exists/i.test(error.message)) {

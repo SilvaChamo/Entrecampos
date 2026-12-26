@@ -4,7 +4,7 @@ import { cookieOptions, SESSION_COOKIE, signSession } from '@/lib/local-session'
 import { mapRole } from '@/lib/auth';
 import { clientIp, serverDb } from '@/lib/antispam';
 import { tooManyAttempts } from '@/lib/rate-limit';
-import { siteAccess, withSiteAccess, effectiveRole } from '@/lib/site-accounts';
+import { contaDeOutroSite, MSG_OUTRO_SITE, siteAccess, withSiteAccess, effectiveRole } from '@/lib/site-accounts';
 
 /**
  * Entrada com Google (o Supabase trata do OAuth). Recebe o token da sessão do Supabase, confirma-o no servidor e
@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
     if (error || !user || !email) return NextResponse.json({ error: 'Não foi possível confirmar a conta.' }, { status: 401 });
     if (!user.email_confirmed_at) return NextResponse.json({ error: 'O e-mail da conta ainda não está confirmado.' }, { status: 403 });
 
+    if (contaDeOutroSite(user)) return NextResponse.json({ error: MSG_OUTRO_SITE }, { status: 403 });
     let access = siteAccess(user);
     if (!access) {
       const { data: updated, error: updateError } = await serverDb().auth.admin.updateUserById(user.id, {

@@ -74,8 +74,6 @@ export async function POST(req: NextRequest) {
         alcunha: alcunha || '',
         displayNameType: displayNameType || 'full_name',
         app: 'entrecampos',
-        // Cópia só para mostrar na interface; o papel que vale está em app_metadata.
-        role: (touchesAccess ? role : undefined) ?? currentRole,
         bio: bio,
         website: website,
         avatar_url: avatarUrl,
